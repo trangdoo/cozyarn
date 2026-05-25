@@ -3,6 +3,29 @@
 Lịch sử phát hành của CozyYarn. Theo chuẩn [Semantic Versioning](https://semver.org/)
 (`MAJOR.MINOR.PATCH`) và phong cách [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.0] — 2026-05-25
+
+### Added
+- Schema DB gộp: users, products (variants/sizes JSON), carts, orders, reviews, blog, coupons, chat, notifications, transactions.
+- `CartService` / `CheckoutService` — giỏ hàng và checkout lưu DB, validate giá & stock server-side.
+- `CouponService` — mã giảm giá từ bảng `coupons`; plugin DiscountCode hiển thị danh sách mã.
+- `InventoryService` — trừ tồn kho khi đặt hàng thành công.
+- Blog DB (`blog_posts`, `blog_likes`) + seeder từ `resources/blog.php`.
+- MoMo checkout — trang QR (cấu hình `MOMO_PHONE`).
+- `password_reset_tokens`, rate limit auth (login/register/forgot).
+- Trang `/about` dùng layout public chung.
+
+### Changed
+- Shop, search, home featured — đọc products từ DB (admin CRUD đồng bộ realtime).
+- Reviews, admin dashboard, notifications — bỏ session storage.
+- Checkout selection lưu `cart_items.selected` thay `session('checkout_keys')`.
+- Home & About extend `layouts/public`.
+- README cập nhật kiến trúc DB-first.
+
+### Removed
+- Session overlay cho blog admin (`admin_blogs_*`).
+- Session storage cho orders/reviews trên dashboard.
+
 ## [1.0.0] — 2026-05-16
 
 ### Added — Tùy biến giao diện (Skin)

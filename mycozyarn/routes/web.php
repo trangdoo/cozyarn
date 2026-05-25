@@ -8,7 +8,10 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\AboutController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ShopController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WebHookController;
 use App\Http\Controllers\Admin\DashboardController    as AdminDashboard;
@@ -23,9 +26,9 @@ use App\Http\Controllers\Admin\PluginController        as AdminPlugin;
 use App\Http\Controllers\Admin\SkinController          as AdminSkin;
 
 Route::get('login', [AuthController::class,'showLoginForm'])->name('login');
-Route::post('login', [AuthController::class,'login']);
+Route::post('login', [AuthController::class,'login'])->middleware('throttle:10,1');
 Route::get('register', [AuthController::class,'showRegisterForm'])->name('register');
-Route::post('register', [AuthController::class,'register']);
+Route::post('register', [AuthController::class,'register'])->middleware('throttle:5,1');
 Route::post('logout', [AuthController::class,'logout'])->name('logout');
 
 /* ═════════════════════════════════════ WEBHOOK ═════════════════════════════════════ */
@@ -33,7 +36,7 @@ Route::post('logout', [AuthController::class,'logout'])->name('logout');
 Route::post('/webhook/sepay', [WebHookController::class, 'sepay'])->name('webhook.sepay');
 
 Route::get('quen-mat-khau',     [AuthController::class,'showForgotForm'])->name('password.forgot');
-Route::post('quen-mat-khau',    [AuthController::class,'verifyForgotEmail']);
+Route::post('quen-mat-khau',    [AuthController::class,'verifyForgotEmail'])->middleware('throttle:5,1');
 Route::get('dat-lai-mat-khau',  [AuthController::class,'showResetForm'])->name('password.reset');
 Route::post('dat-lai-mat-khau', [AuthController::class,'resetPassword']);
 
@@ -192,36 +195,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('thong-bao/{id}',         [AdminNotification::class, 'destroy'])->name('notifications.destroy');
 });
 
-Route::get('/', function () {
-    $shop = require resource_path('shop.php');
-
-    // Sản phẩm featured cho section Bestseller ở trang home.
-    // Mỗi dòng: category (khoá trong shop.php), slug, badge hiển thị, data-cat cho tab filter
-    $selections = [
-        ['category' => 'len-soi',     'slug' => 'len-cotton-pastel',  'badge' => 'Hot',  'data_cat' => 'yarn'],
-        ['category' => 'len-soi',     'slug' => 'len-gradient-ombre', 'badge' => 'Mới',  'data_cat' => 'yarn'],
-        ['category' => 'kim-moc',     'slug' => 'kim-dan-inox-9',     'badge' => null,   'data_cat' => 'tools'],
-        ['category' => 'starter-kit', 'slug' => 'kit-gau-bong',       'badge' => 'Sale', 'data_cat' => 'kits'],
-        ['category' => 'len-soi',     'slug' => 'len-mohair-anh-kim', 'badge' => null,   'data_cat' => 'yarn'],
-        ['category' => 'kim-moc',     'slug' => 'moc-ergonomic-go',   'badge' => 'Hot',  'data_cat' => 'tools'],
-    ];
-
-    $featured = [];
-    foreach ($selections as $sel) {
-        $list  = $shop['products'][$sel['category']] ?? [];
-        $found = collect($list)->firstWhere('slug', $sel['slug']);
-        if ($found) {
-            $featured[] = [
-                ...$found,
-                'category_slug' => $sel['category'],
-                'badge'         => $sel['badge'],
-                'data_cat'      => $sel['data_cat'],
-            ];
-        }
-    }
-
-    return view('user.home.index', ['featured' => $featured]);
-});
+Route::get('/', [HomeController::class, 'index']);
+Route::get('/about', [AboutController::class, 'index'])->name('about');
 
 Route::get('/blog',                 [BlogController::class, 'index'])->name('blog.index');
 Route::get('/blog/{slug}',          [BlogController::class, 'show'])
@@ -236,33 +211,10 @@ Route::get('/chinh-sach/{slug}', function (string $slug) {
     ]);
 })->where('slug', '[a-z\-]+')->name('policy.show');
 
-Route::get('/shop', function () {
-    $shop = require resource_path('shop.php');
-    return view('user.shop.index', [
-        'categories' => $shop['categories'],
-        'products'   => $shop['products'],
-    ]);
-})->name('shop.index');
+Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 
-Route::get('/shop/{category}', function (string $category) {
-    $shop = require resource_path('shop.php');
-    abort_unless(isset($shop['categories'][$category]), 404);
-    return view('user.shop.category', [
-        'category'   => $shop['categories'][$category],
-        'products'   => $shop['products'][$category] ?? [],
-        'categories' => $shop['categories'],
-    ]);
-})->where('category', '[a-z0-9\-]+')->name('shop.category');
+Route::get('/shop/{category}', [ShopController::class, 'category'])
+    ->where('category', '[a-z0-9\-]+')->name('shop.category');
 
-Route::get('/shop/{category}/{product}', function (string $category, string $product) {
-    $shop = require resource_path('shop.php');
-    abort_unless(isset($shop['categories'][$category]), 404);
-    $list = $shop['products'][$category] ?? [];
-    $found = collect($list)->firstWhere('slug', $product);
-    abort_unless($found, 404);
-    return view('user.shop.product', [
-        'category' => $shop['categories'][$category],
-        'product'  => $found,
-        'related'  => collect($list)->where('slug', '!=', $product)->take(4)->values()->all(),
-    ]);
-})->where(['category' => '[a-z0-9\-]+', 'product' => '[a-z0-9\-]+'])->name('shop.product');
+Route::get('/shop/{category}/{product}', [ShopController::class, 'product'])
+    ->where(['category' => '[a-z0-9\-]+', 'product' => '[a-z0-9\-]+'])->name('shop.product');

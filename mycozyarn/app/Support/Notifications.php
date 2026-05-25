@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Notification;
+use App\Support\OrderStore;
 use App\Support\OrderTimeline;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -287,9 +288,8 @@ class Notifications
      */
     private static function syncOrderTimelines(int $userId): void
     {
-        $orders = session('orders', []);
+        $orders = OrderStore::forUser($userId);
         foreach ($orders as $order) {
-            if (($order['user_id'] ?? null) !== $userId) continue;
             $orderId = $order['id'] ?? null;
             if (!$orderId) continue;
 

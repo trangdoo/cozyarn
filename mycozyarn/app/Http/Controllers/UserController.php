@@ -9,6 +9,7 @@ use App\Services\UserService;
 use App\Support\Notifications;
 use App\Support\OrderStore;
 use App\Support\OrderTimeline;
+use App\Support\ReviewStore;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -83,16 +84,8 @@ class UserController extends Controller
 
         $timeline = OrderTimeline::compute($order);
 
-        $allReviews = session('reviews', []);
-        $itemReviews = [];
-        foreach ($order['items'] as $item) {
-            $itemKey = $item['key'] ?? null;
-            if (!$itemKey) continue;
-            $reviewKey = $order['id'] . '::' . $itemKey;
-            if (isset($allReviews[$reviewKey])) {
-                $itemReviews[$itemKey] = $allReviews[$reviewKey];
-            }
-        }
+        $allReviews = ReviewStore::forOrder((int) $order['id'], (int) Auth::id());
+        $itemReviews = $allReviews;
 
         $stageKey = OrderTimeline::currentKey($order);
         $rawStatus = $order['status'] ?? '';

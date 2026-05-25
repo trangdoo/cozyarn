@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class SearchController
@@ -12,20 +13,30 @@ class SearchController
         $results = [];
 
         if ($q !== '') {
-            $shop   = require resource_path('shop.php');
             $needle = mb_strtolower($q);
 
-            foreach ($shop['products'] as $catSlug => $list) {
-                $catName = $shop['categories'][$catSlug]['name'] ?? $catSlug;
-                foreach ($list as $p) {
-                    $hay = mb_strtolower(
-                        $p['name'] . ' ' .
-                        ($p['shortDesc'] ?? '') . ' ' .
-                        ($p['desc'] ?? '')
-                    );
-                    if (str_contains($hay, $needle)) {
-                        $results[] = [...$p, 'category_slug' => $catSlug, 'category_name' => $catName];
-                    }
+            $products = Product::with('category')
+                ->where('status', 'active')
+                ->get();
+
+            foreach ($products as $p) {
+                $hay = mb_strtolower(
+                    $p->name . ' ' .
+                    ($p->short_desc ?? '') . ' ' .
+                    ($p->description ?? '')
+                );
+                if (str_contains($hay, $needle)) {
+                    $catSlug = $p->category?->slug ?? '';
+                    $results[] = [
+                        'slug'          => $p->slug,
+                        'name'          => $p->name,
+                        'price'         => (int) $p->price,
+                        'oldPrice'      => $p->old_price ? (int) $p->old_price : null,
+                        'shortDesc'     => $p->short_desc ?? '',
+                        'image'         => $p->thumbnail ?? '/images/1.jpg',
+                        'category_slug' => $catSlug,
+                        'category_name' => $p->category?->name ?? $catSlug,
+                    ];
                 }
             }
         }

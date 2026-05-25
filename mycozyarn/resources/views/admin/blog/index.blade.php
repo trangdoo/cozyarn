@@ -5,7 +5,6 @@
 
 @php
     $active = 'blog';
-    $featuredList = session('admin_blogs_featured', []);
     $now = now()->toDateTimeString();
 @endphp
 
@@ -85,7 +84,7 @@
                 @forelse($posts as $p)
                     @php
                         $scheduled = ($p['publish_at'] ?? $p['date']) > $now;
-                        $isFeatured = ($p['featured'] ?? false) || \in_array($p['slug'], $featuredList, true);
+                        $isFeatured = (bool) ($p['featured'] ?? false);
                     @endphp
                     <tr>
                         <td class="admin-check-col">

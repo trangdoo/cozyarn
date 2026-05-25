@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Review\CreateReviewRequest;
 use App\Http\Requests\Review\DeleteReviewRequest;
+use App\Support\OrderStore;
+use App\Support\ReviewStore;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -13,9 +15,8 @@ class ReviewController extends Controller
     {
         $data = $request->validated();
 
-        $orders = session('orders', []);
-        $order  = $orders[$data['order_id']] ?? null;
-        abort_unless($order && ($order['user_id'] ?? null) === Auth::id(), 403);
+        $order = OrderStore::findForUser($data['order_id'], (int) Auth::id());
+        abort_unless($order, 403);
 
         if (($order['status'] ?? '') !== 'received') {
             return back()->withErrors(['rating' => 'Vui lòng xác nhận đã nhận được hàng trước khi đánh giá.']);
@@ -30,25 +31,18 @@ class ReviewController extends Controller
         }
         abort_unless($item, 404, 'Không tìm thấy sản phẩm trong đơn này.');
 
-        $reviews   = session('reviews', []);
-        $reviewKey = $data['order_id'] . '::' . $data['item_key'];
+        $reviewKey = ReviewStore::makeKey($data['order_id'], $data['item_key']);
+        if (ReviewStore::findByKey($reviewKey)) {
+            return back()->withErrors(['rating' => 'Bạn đã đánh giá sản phẩm này rồi.']);
+        }
 
-        $reviews[$reviewKey] = [
-            'id'               => $reviewKey,
-            'user_id'          => Auth::id(),
-            'order_id'         => $data['order_id'],
-            'item_key'         => $data['item_key'],
-            'product_category' => $item['category'],
-            'product_slug'     => $item['slug'],
-            'product_name'     => $item['name'],
-            'product_image'    => $item['image'] ?? null,
-            'variant'          => $item['variant'] ?? null,
-            'size'             => $item['size'] ?? null,
-            'rating'           => (int) $data['rating'],
-            'comment'          => $data['comment'] ?? '',
-            'created_at'       => now()->toDateTimeString(),
-        ];
-        session(['reviews' => $reviews]);
+        ReviewStore::create(
+            (int) Auth::id(),
+            $order,
+            $item,
+            (int) $data['rating'],
+            $data['comment'] ?? '',
+        );
 
         return back()->with('cart_flash', 'Cảm ơn bạn đã đánh giá!');
     }
@@ -56,23 +50,18 @@ class ReviewController extends Controller
     public function destroy(DeleteReviewRequest $request)
     {
         $data = $request->validated();
-
-        $reviews = session('reviews', []);
-        $review  = $reviews[$data['id']] ?? null;
+        $review = ReviewStore::findByKey($data['id']);
         abort_unless($review && ($review['user_id'] ?? null) === Auth::id(), 403);
 
-        unset($reviews[$data['id']]);
-        session(['reviews' => $reviews]);
+        ReviewStore::deleteForUser($data['id'], (int) Auth::id());
 
         return back()->with('cart_flash', 'Đã xoá đánh giá.');
     }
 
     public function myReviews()
     {
-        $userId = Auth::id();
-        $all    = session('reviews', []);
-        $mine   = array_filter($all, fn ($r) => ($r['user_id'] ?? null) === $userId);
-        uasort($mine, fn ($a, $b) => strcmp($b['created_at'] ?? '', $a['created_at'] ?? ''));
+        $mine = ReviewStore::forUser((int) Auth::id());
+        usort($mine, fn ($a, $b) => strcmp($b['created_at'] ?? '', $a['created_at'] ?? ''));
 
         return view('user.account.my-reviews', ['reviews' => $mine]);
     }

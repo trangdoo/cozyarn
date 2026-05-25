@@ -21,6 +21,8 @@ class Product extends Model
         'unit',
         'tag',
         'thumbnail',
+        'variants',
+        'sizes',
         'status',
     ];
 
@@ -30,6 +32,8 @@ class Product extends Model
             'price'          => 'decimal:2',
             'old_price'      => 'decimal:2',
             'stock_quantity' => 'integer',
+            'variants'       => 'array',
+            'sizes'          => 'array',
         ];
     }
 

@@ -15,7 +15,7 @@
 </head>
 <body>
     <main class="home-page">
-        @include('partials.site-header', ['isHome' => false])
+        @include('partials.site-header', ['isHome' => $isHome ?? false])
 
         @yield('content')
 

@@ -2,80 +2,73 @@
 
 namespace App\Support;
 
+use App\Services\CartService;
+use Illuminate\Support\Facades\Auth;
+
 /**
- * Giỏ hàng session-based. Dữ liệu lưu ở session('cart') dạng mảng
- * với khóa là key duy nhất (kết hợp category/slug/variant/size).
+ * Facade giỏ hàng — delegate sang CartService (DB per user).
+ * Giữ API static cũ để views/controllers không phải đổi hàng loạt.
  */
 class Cart
 {
-    public const SESSION_KEY = 'cart';
+    private static function svc(): CartService
+    {
+        return app(CartService::class);
+    }
 
-    /** Lấy mảng item hiện có trong giỏ. */
+    private static function userId(): int
+    {
+        return (int) Auth::id();
+    }
+
     public static function items(): array
     {
-        return session(self::SESSION_KEY, []);
+        return self::svc()->items(self::userId());
     }
 
-    /** Tổng số sản phẩm (cộng theo qty). */
     public static function count(): int
     {
-        return array_sum(array_column(self::items(), 'qty'));
+        return self::svc()->count(self::userId());
     }
 
-    /** Tổng tiền (VND). */
     public static function subtotal(): int
     {
-        $total = 0;
-        foreach (self::items() as $item) {
-            $total += ((int) ($item['price'] ?? 0)) * ((int) ($item['qty'] ?? 0));
-        }
-        return $total;
+        return self::svc()->subtotal(self::userId());
     }
 
-    /** Sinh key duy nhất cho item theo variant/size. */
     public static function makeKey(string $category, string $slug, ?string $variant = null, ?string $size = null): string
     {
         return sprintf('%s|%s|%s|%s', $category, $slug, $variant ?? '', $size ?? '');
     }
 
-    /** Thêm / tăng số lượng. */
+    /** @param array{product_id?:int,category?:string,slug?:string,name?:string,image?:string,price?:int,variant?:string,size?:string} $data */
     public static function add(string $key, array $data, int $qty = 1): void
     {
-        $cart = self::items();
-        $qty  = max(1, $qty);
-
-        if (isset($cart[$key])) {
-            $cart[$key]['qty'] += $qty;
-        } else {
-            $cart[$key] = [...$data, 'key' => $key, 'qty' => $qty];
+        $productId = (int) ($data['product_id'] ?? 0);
+        if ($productId <= 0) {
+            throw new \RuntimeException('Thiếu product_id.');
         }
-
-        session([self::SESSION_KEY => $cart]);
+        self::svc()->add(
+            $productId,
+            $data['variant'] ?? null,
+            $data['size'] ?? null,
+            $qty,
+            self::userId(),
+        );
     }
 
-    /** Cập nhật số lượng. qty <= 0 => xoá. */
     public static function update(string $key, int $qty): void
     {
-        $cart = self::items();
-        if (!isset($cart[$key])) return;
-
-        if ($qty <= 0) {
-            unset($cart[$key]);
-        } else {
-            $cart[$key]['qty'] = $qty;
-        }
-        session([self::SESSION_KEY => $cart]);
+        self::svc()->update($key, $qty, self::userId());
     }
 
     public static function remove(string $key): void
     {
-        $cart = self::items();
-        unset($cart[$key]);
-        session([self::SESSION_KEY => $cart]);
+        self::svc()->remove($key, self::userId());
     }
 
     public static function clear(): void
     {
-        session()->forget(self::SESSION_KEY);
+        self::svc()->clear(self::userId());
     }
 }

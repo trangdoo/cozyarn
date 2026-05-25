@@ -17,6 +17,7 @@ export default defineConfig({
                 'resources/js/auth-validate.js',
                 // Public site (home/shop/product/blog/checkout/cart)
                 'resources/css/home.css',
+                'resources/css/about.css',
                 'resources/js/home.js',
                 'resources/js/public.js',
             ],

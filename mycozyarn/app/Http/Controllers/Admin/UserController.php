@@ -6,6 +6,7 @@ use App\Http\Requests\Admin\User\StoreUserRequest;
 use App\Http\Requests\Admin\User\UpdateUserRequest;
 use App\Models\User;
 use App\Services\UserService;
+use App\Support\OrderStore;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use RuntimeException;
@@ -47,12 +48,7 @@ class UserController extends Controller
 
     public function show(User $user)
     {
-        // Lấy đơn hàng của user từ session (legacy demo). Khi migrate Order sang DB:
-        //   $orders = Order::where('user_id', $user->id)->latest()->get()->toArray();
-        $orders = array_values(array_filter(session('orders', []), fn ($o) =>
-            ($o['user_id'] ?? null) === $user->id
-        ));
-        usort($orders, fn ($a, $b) => strcmp($b['created_at'] ?? '', $a['created_at'] ?? ''));
+        $orders = OrderStore::forUser($user->id);
 
         $risk = $this->users->computeRisk($user, $orders);
 

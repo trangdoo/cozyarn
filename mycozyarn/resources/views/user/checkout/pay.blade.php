@@ -42,14 +42,15 @@
 </style>
 @endpush
 
+@php $payMethod = $payMethod ?? ($order['payment'] ?? 'bank'); @endphp
 @section('content')
 <section class="pay-page">
     <div class="pay-page__inner">
         <div class="pay-hero">
             <span class="pay-hero__chip">Đang chờ thanh toán</span>
-            <h1 class="pay-hero__title">Quét QR để hoàn tất giao dịch</h1>
+            <h1 class="pay-hero__title">{{ $payMethod === 'momo' ? 'Quét QR MoMo để thanh toán' : 'Quét QR để hoàn tất giao dịch' }}</h1>
             <p class="pay-hero__sub">
-                Đơn <strong>#{{ $order['id'] }}</strong> đã được tạo. Quét mã VietQR bên dưới bằng app ngân hàng —<br>
+                Đơn <strong>#{{ $order['id'] }}</strong> đã được tạo. Quét mã QR bên dưới bằng {{ $payMethod === 'momo' ? 'app MoMo' : 'app ngân hàng' }} —<br>
                 hệ thống sẽ tự xác nhận trong vài giây sau khi nhận được tiền.
             </p>
             <div class="pay-steps">
@@ -63,7 +64,7 @@
         <div class="pay-card">
             <div class="pay-qr">
                 <img class="pay-qr__img" src="{{ $bank['qr_url'] }}" alt="VietQR thanh toán đơn {{ $order['id'] }}" loading="eager">
-                <span class="pay-qr__cap">Quét bằng app ngân hàng bất kỳ</span>
+                <span class="pay-qr__cap">Quét bằng {{ $payMethod === 'momo' ? 'app MoMo' : 'app ngân hàng bất kỳ' }}</span>
                 <div class="pay-status" data-pay-status>
                     <span class="pay-status__spinner" aria-hidden="true"></span>
                     <span data-pay-status-text>Đang chờ ngân hàng xác nhận...</span>
@@ -73,11 +74,11 @@
             <div>
                 <ul class="pay-info">
                     <li>
-                        <span>Ngân hàng</span>
+                        <span>{{ $payMethod === 'momo' ? 'Ví MoMo' : 'Ngân hàng' }}</span>
                         <strong>{{ $bank['bank_name'] ?: $bank['bank'] }}</strong>
                     </li>
                     <li>
-                        <span>Số tài khoản</span>
+                        <span>{{ $payMethod === 'momo' ? 'Số ví' : 'Số tài khoản' }}</span>
                         <strong>
                             {{ $bank['account_number'] }}
                             <button type="button" class="pay-copy" data-copy="{{ $bank['account_number'] }}">Sao chép</button>

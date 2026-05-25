@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\BlogPost;
+use App\Support\BlogStore;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Routing\Controller;
@@ -13,14 +15,15 @@ class BlogController extends Controller
 
     public function index(Request $request)
     {
-        $posts = $this->allPosts();
+        $posts = BlogStore::queryAdmin()
+            ->map(fn ($p) => BlogStore::postToArray($p))
+            ->all();
 
         $q        = trim((string) $request->query('q', ''));
         $category = $request->query('category', 'all');
         $tag      = trim((string) $request->query('tag', ''));
-        $status   = $request->query('status', 'all'); // all | published | scheduled
-
-        $now = now()->toDateTimeString();
+        $status   = $request->query('status', 'all');
+        $now      = now()->toDateTimeString();
 
         $filtered = array_filter($posts, function ($p) use ($q, $category, $tag, $status, $now) {
             if ($q !== '') {
@@ -28,58 +31,68 @@ class BlogController extends Controller
                 foreach ($p['sections'] ?? [] as $s) {
                     $hay .= ' ' . mb_strtolower(strip_tags(($s['heading'] ?? '') . ' ' . ($s['body'] ?? '')));
                 }
-                if (!str_contains($hay, mb_strtolower($q))) return false;
+                if (!str_contains($hay, mb_strtolower($q))) {
+                    return false;
+                }
             }
-            if ($category !== 'all' && ($p['category'] ?? '') !== $category) return false;
-            if ($tag !== '' && !\in_array($tag, $p['tags'] ?? [], true)) return false;
-            if ($status === 'scheduled' && ($p['publish_at'] ?? $p['date'] ?? '') <= $now) return false;
-            if ($status === 'published' && ($p['publish_at'] ?? $p['date'] ?? '') > $now) return false;
+            if ($category !== 'all' && ($p['category'] ?? '') !== $category) {
+                return false;
+            }
+            if ($tag !== '' && !in_array($tag, $p['tags'] ?? [], true)) {
+                return false;
+            }
+            if ($status === 'scheduled' && ($p['publish_at'] ?? '') <= $now) {
+                return false;
+            }
+            if ($status === 'published' && ($p['publish_at'] ?? '') > $now) {
+                return false;
+            }
             return true;
         });
 
         $page  = max(1, (int) $request->query('page', 1));
-        $items = \array_slice($filtered, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        $items = array_slice($filtered, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
 
         $paginator = new LengthAwarePaginator(
             $items,
-            \count($filtered),
+            count($filtered),
             self::PAGE_SIZE,
             $page,
-            ['path' => $request->url(), 'query' => $request->query()]
+            ['path' => $request->url(), 'query' => $request->query()],
         );
 
-        // Tập hợp tags để filter
         $allTags = [];
         foreach ($posts as $p) {
-            foreach ($p['tags'] ?? [] as $t) $allTags[$t] = ($allTags[$t] ?? 0) + 1;
+            foreach ($p['tags'] ?? [] as $t) {
+                $allTags[$t] = ($allTags[$t] ?? 0) + 1;
+            }
         }
         arsort($allTags);
 
         return view('admin.blog.index', [
             'posts'      => $paginator,
-            'categories' => (require resource_path('blog.php'))['categories'],
+            'categories' => BlogStore::categoriesMap(),
             'tags'       => array_slice($allTags, 0, 20, true),
             'filter'     => compact('q', 'category', 'tag', 'status'),
             'stats'      => [
-                'total'     => \count($posts),
-                'published' => \count(array_filter($posts, fn($p) => ($p['publish_at'] ?? $p['date'] ?? '') <= $now)),
-                'scheduled' => \count(array_filter($posts, fn($p) => ($p['publish_at'] ?? $p['date'] ?? '') > $now)),
+                'total'     => count($posts),
+                'published' => count(array_filter($posts, fn ($p) => ($p['publish_at'] ?? '') <= $now)),
+                'scheduled' => count(array_filter($posts, fn ($p) => ($p['publish_at'] ?? '') > $now)),
             ],
         ]);
     }
 
     public function show(string $slug)
     {
-        $post = collect($this->allPosts())->firstWhere('slug', $slug);
+        $post = BlogStore::findBySlug($slug);
         abort_unless($post, 404);
 
-        $categories = (require resource_path('blog.php'))['categories'];
-        $category   = $categories[$post['category']] ?? null;
+        $arr = BlogStore::postToArray($post);
 
         return view('admin.blog.show', [
-            'post'     => $post,
-            'category' => $category,
-            'isScheduled' => ($post['publish_at'] ?? $post['date'] ?? '') > now()->toDateTimeString(),
+            'post'        => $arr,
+            'category'    => BlogStore::categoriesMap()[$post->category_slug] ?? null,
+            'isScheduled' => ($arr['publish_at'] ?? '') > now()->toDateTimeString(),
         ]);
     }
 
@@ -87,59 +100,81 @@ class BlogController extends Controller
     {
         return view('admin.blog.form', [
             'post'       => null,
-            'categories' => (require resource_path('blog.php'))['categories'],
+            'categories' => BlogStore::categoriesMap(),
         ]);
     }
 
     public function edit(string $slug)
     {
-        $post = collect($this->allPosts())->firstWhere('slug', $slug);
+        $post = BlogStore::findBySlug($slug);
         abort_unless($post, 404);
+
         return view('admin.blog.form', [
-            'post'       => $post,
-            'categories' => (require resource_path('blog.php'))['categories'],
+            'post'       => BlogStore::postToArray($post),
+            'categories' => BlogStore::categoriesMap(),
         ]);
     }
 
     public function store(Request $request)
     {
         $data = $this->validateData($request);
-        $data['slug']       = Str::slug($data['title']) . '-' . substr((string) Str::uuid(), 0, 6);
-        $data['date']       ??= now()->toDateString();
-        $data['author']     ??= auth()->user()->name ?? 'Admin';
-        $data['sections']   = [['heading' => '', 'body' => $data['body'] ?? "<p>{$data['excerpt']}</p>"]];
-        $data['tags']       = $this->parseTags($data['tags_raw'] ?? '');
-        $data['publish_at'] ??= now()->toDateTimeString();
-        unset($data['tags_raw'], $data['body']);
+        $slug = Str::slug($data['title']) . '-' . substr((string) Str::uuid(), 0, 6);
+        $publishAt = $data['publish_at'] ?? now()->toDateTimeString();
 
-        $added = session('admin_blogs_added', []);
-        $added[$data['slug']] = $data;
-        session(['admin_blogs_added' => $added]);
+        BlogPost::create([
+            'slug'          => $slug,
+            'title'         => $data['title'],
+            'excerpt'       => $data['excerpt'],
+            'cover'         => $data['cover'] ?? '/images/1.jpg',
+            'category_slug' => $data['category'],
+            'author'        => $data['author'] ?? auth()->user()->name ?? 'Admin',
+            'date'          => $data['date'] ?? now()->toDateString(),
+            'read_time'     => (int) $data['read_time'],
+            'featured'      => (bool) ($data['featured'] ?? false),
+            'tags'          => $this->parseTags($data['tags_raw'] ?? ''),
+            'sections'      => [['heading' => '', 'body' => $data['body'] ?? "<p>{$data['excerpt']}</p>"]],
+            'publish_at'    => $publishAt,
+            'status'        => $publishAt > now()->toDateTimeString() ? 'scheduled' : 'published',
+        ]);
 
-        $isScheduled = $data['publish_at'] > now()->toDateTimeString();
-        $msg = $isScheduled ? 'Đã lên lịch đăng bài.' : 'Đã đăng bài viết.';
+        $msg = $publishAt > now()->toDateTimeString() ? 'Đã lên lịch đăng bài.' : 'Đã đăng bài viết.';
         return redirect()->route('admin.blog.index')->with('cart_flash', $msg);
     }
 
     public function update(Request $request, string $slug)
     {
-        $data = $this->validateData($request);
-        $data['tags'] = $this->parseTags($data['tags_raw'] ?? '');
-        if (isset($data['body'])) {
-            $data['sections'] = [['heading' => '', 'body' => $data['body']]];
-        }
-        unset($data['tags_raw'], $data['body']);
+        $post = BlogStore::findBySlug($slug);
+        abort_unless($post, 404);
 
-        $edited = session('admin_blogs_edited', []);
-        $edited[$slug] = [...($edited[$slug] ?? []), ...$data];
-        session(['admin_blogs_edited' => $edited]);
+        $data = $this->validateData($request);
+        $publishAt = $data['publish_at'] ?? $post->publish_at;
+
+        $post->update([
+            'title'         => $data['title'],
+            'excerpt'       => $data['excerpt'],
+            'cover'         => $data['cover'] ?? $post->cover,
+            'category_slug' => $data['category'],
+            'author'        => $data['author'] ?? $post->author,
+            'date'          => $data['date'] ?? $post->date,
+            'read_time'     => (int) $data['read_time'],
+            'featured'      => (bool) ($data['featured'] ?? false),
+            'tags'          => $this->parseTags($data['tags_raw'] ?? ''),
+            'sections'      => isset($data['body'])
+                ? [['heading' => '', 'body' => $data['body']]]
+                : $post->sections,
+            'publish_at'    => $publishAt,
+            'status'        => $publishAt > now()->toDateTimeString() ? 'scheduled' : 'published',
+        ]);
 
         return redirect()->route('admin.blog.index')->with('cart_flash', 'Đã cập nhật bài viết.');
     }
 
     public function destroy(string $slug)
     {
-        $this->markDeleted($slug);
+        $post = BlogStore::findBySlug($slug);
+        if ($post) {
+            $post->update(['status' => 'deleted']);
+        }
         return back()->with('cart_flash', 'Đã xoá bài viết.');
     }
 
@@ -149,29 +184,21 @@ class BlogController extends Controller
             'slugs'   => 'required|array|min:1',
             'slugs.*' => 'string',
         ]);
-        $n = 0;
-        foreach ($data['slugs'] as $slug) {
-            $this->markDeleted($slug);
-            $n++;
-        }
+        $n = BlogPost::whereIn('slug', $data['slugs'])->update(['status' => 'deleted']);
         return back()->with('cart_flash', "Đã xoá {$n} bài viết.");
     }
 
     public function toggleFeatured(string $slug)
     {
-        $featured = session('admin_blogs_featured', []);
-        if (\in_array($slug, $featured, true)) {
-            $featured = array_values(array_filter($featured, fn($s) => $s !== $slug));
-            $msg = 'Đã bỏ nổi bật.';
-        } else {
-            $featured[] = $slug;
-            $msg = 'Đã đặt nổi bật.';
-        }
-        session(['admin_blogs_featured' => $featured]);
+        $post = BlogStore::findBySlug($slug);
+        abort_unless($post, 404);
+
+        $post->featured = !$post->featured;
+        $post->save();
+
+        $msg = $post->featured ? 'Đã đặt nổi bật.' : 'Đã bỏ nổi bật.';
         return back()->with('cart_flash', $msg);
     }
-
-    /* ═══════════════════ helpers ═══════════════════ */
 
     private function validateData(Request $request): array
     {
@@ -193,39 +220,5 @@ class BlogController extends Controller
     private function parseTags(string $raw): array
     {
         return array_values(array_filter(array_map('trim', explode(',', $raw))));
-    }
-
-    private function markDeleted(string $slug): void
-    {
-        $deleted = session('admin_blogs_deleted', []);
-        $deleted[] = $slug;
-        session(['admin_blogs_deleted' => array_unique($deleted)]);
-
-        $added = session('admin_blogs_added', []);
-        unset($added[$slug]);
-        session(['admin_blogs_added' => $added]);
-    }
-
-    private function allPosts(): array
-    {
-        $blog    = require resource_path('blog.php');
-        $added   = session('admin_blogs_added', []);
-        $edited  = session('admin_blogs_edited', []);
-        $deleted = session('admin_blogs_deleted', []);
-
-        $result = [];
-        foreach ($blog['posts'] as $p) {
-            if (\in_array($p['slug'], $deleted, true)) continue;
-            $p['publish_at'] ??= ($p['date'] ?? now()->toDateTimeString()) . ' 00:00:00';
-            if (isset($edited[$p['slug']])) $p = [...$p, ...$edited[$p['slug']]];
-            $result[] = $p;
-        }
-        foreach ($added as $p) {
-            $p['publish_at'] ??= now()->toDateTimeString();
-            $result[] = $p;
-        }
-
-        usort($result, fn($a, $b) => strcmp($b['publish_at'] ?? '', $a['publish_at'] ?? ''));
-        return $result;
     }
 }

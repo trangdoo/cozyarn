@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Cart\AddToCartRequest;
 use App\Http\Requests\Cart\RemoveFromCartRequest;
 use App\Http\Requests\Cart\UpdateCartRequest;
+use App\Models\Product;
 use App\Support\Cart;
+use Illuminate\Routing\Controller;
 
-class CartController
+class CartController extends Controller
 {
     public function index()
     {
@@ -21,25 +23,29 @@ class CartController
     {
         $data = $request->validated();
         $qty  = (int) ($data['qty'] ?? 1);
-        $key  = Cart::makeKey($data['category'], $data['slug'], $data['variant'] ?? null, $data['size'] ?? null);
 
-        Cart::add($key, [
-            'category' => $data['category'],
-            'slug'     => $data['slug'],
-            'name'     => $data['name'],
-            'image'    => $data['image'] ?? null,
-            'price'    => (int) $data['price'],
-            'variant'  => $data['variant'] ?? null,
-            'size'     => $data['size'] ?? null,
-        ], $qty);
+        try {
+            Cart::add('', [
+                'product_id' => (int) $data['product_id'],
+                'variant'    => $data['variant'] ?? null,
+                'size'       => $data['size'] ?? null,
+            ], $qty);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['cart' => $e->getMessage()]);
+        }
 
-        return back()->with('cart_flash', 'Đã thêm "' . $data['name'] . '" vào giỏ.');
+        $product = Product::find($data['product_id']);
+        return back()->with('cart_flash', 'Đã thêm "' . ($product?->name ?? 'sản phẩm') . '" vào giỏ.');
     }
 
     public function update(UpdateCartRequest $request)
     {
         $data = $request->validated();
-        Cart::update($data['key'], (int) $data['qty']);
+        try {
+            Cart::update($data['key'], (int) $data['qty']);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['cart' => $e->getMessage()]);
+        }
         return back();
     }
 

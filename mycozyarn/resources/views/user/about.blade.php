@@ -1,53 +1,13 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Về Chúng Tôi - CozyYarn</title>
-    @vite(['resources/css/about.css', 'resources/js/home.js'])
-</head>
-<body>
-    <main class="about-page">
+@extends('layouts.public')
 
-        {{-- Header --}}
-        <header class="site-header">
-            <div class="site-header__inner">
-                <div class="top-nav">
-                    <a href="/" class="brand-wrap">
-                        <span class="brand-avatar" aria-hidden="true">CY</span>
-                        <span class="brand">CozyYarn</span>
-                    </a>
-                    <nav class="menu">
-                        <a href="/">Home</a>
-                        <a href="#">Shop</a>
-                        <a href="#">Blog</a>
-                        <a href="/about" class="active">About us</a>
-                        <a href="#">Contact</a>
-                    </nav>
-                    <div class="header-actions">
-                        <a href="#" class="action-pill">
-                            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/>
-                            </svg>
-                            <span>Tìm kiếm</span>
-                        </a>
-                        <a href="#" class="action-pill">
-                            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="8" r="4"/><path d="M4 20c1.7-3.4 5-5 8-5s6.3 1.6 8 5"/>
-                            </svg>
-                            <span>Tài khoản</span>
-                        </a>
-                        <a href="#" class="action-pill">
-                            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>
-                                <path d="M3 4h2l2.2 10.3a1 1 0 0 0 1 .7h9.8a1 1 0 0 0 1-.8L21 8H7"/>
-                            </svg>
-                            <span>Giỏ hàng</span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </header>
+@section('title', 'Về Chúng Tôi - CozyYarn')
+
+@push('head')
+    @vite(['resources/css/about.css', 'resources/js/home.js'])
+@endpush
+
+@section('content')
+    <div class="about-page">
 
         {{-- Hero --}}
         <section class="about-hero" data-reveal>
@@ -96,7 +56,7 @@
                     <h2 class="story-title">Được tạo ra từ<br>tình yêu &amp; sợi len</h2>
                     <p class="story-body">CozyYarn bắt đầu từ một góc nhỏ trong căn phòng của một cô gái yêu thích đan móc. Từ những cuộn len đầu tiên được chọn lựa kỹ càng, CozyYarn dần trở thành ngôi nhà chung của cộng đồng yêu handmade.</p>
                     <p class="story-body">Chúng tôi tin rằng mỗi sản phẩm thủ công đều mang theo một câu chuyện — và chúng tôi ở đây để giúp bạn kể câu chuyện của mình qua từng mũi kim, từng cuộn len.</p>
-                    <a href="#" class="story-btn">Khám phá sản phẩm</a>
+                    <a href="{{ route('shop.index') }}" class="story-btn">Khám phá sản phẩm</a>
                 </div>
             </div>
         </section>
@@ -217,11 +177,10 @@
             <div class="about-cta__inner">
                 <span class="cta-blob" aria-hidden="true"></span>
                 <h2 class="cta-title">Sẵn sàng bắt đầu hành trình handmade?</h2>
-                <p class="cta-sub">Khám phá hơn 200 loại len và phụ kiện đang chờ bạn tại CozyYarn.</p>
-                <a href="#" class="cta-btn">Mua sắm ngay</a>
+                <p class="cta-sub">Khám phá hơn 200 loại len và phụ kiện đang chờ bạn tại CozyYarn.@if(!empty($version)) <small>v{{ $version }}</small>@endif</p>
+                <a href="{{ route('shop.index') }}" class="cta-btn">Mua sắm ngay</a>
             </div>
         </section>
 
-    </main>
-</body>
-</html>
+    </div>
+@endsection

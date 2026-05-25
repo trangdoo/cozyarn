@@ -202,11 +202,7 @@
                 @auth
                     <form method="POST" action="{{ route('cart.add') }}" class="pd-actions" data-cart-form>
                         @csrf
-                        <input type="hidden" name="category" value="{{ $category['slug'] }}">
-                        <input type="hidden" name="slug" value="{{ $product['slug'] }}">
-                        <input type="hidden" name="name" value="{{ $product['name'] }}">
-                        <input type="hidden" name="image" value="{{ $product['image'] }}">
-                        <input type="hidden" name="price" value="{{ $product['price'] }}">
+                        <input type="hidden" name="product_id" value="{{ $product['id'] }}">
                         <input type="hidden" name="variant" value="{{ $product['variants'][0]['label'] ?? '' }}" data-cart-variant>
                         <input type="hidden" name="size"    value="{{ $product['sizes'][0] ?? '' }}" data-cart-size>
                         <input type="hidden" name="qty"     value="1" data-cart-qty>

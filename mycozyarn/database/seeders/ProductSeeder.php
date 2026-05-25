@@ -43,6 +43,8 @@ class ProductSeeder extends Seeder
                         'unit'           => $p['unit'] ?? 'cuộn',
                         'tag'            => $p['tag'] ?? null,
                         'thumbnail'      => $p['image'] ?? '/images/1.jpg',
+                        'variants'       => $p['variants'] ?? null,
+                        'sizes'          => $p['sizes'] ?? null,
                         'status'         => $p['status'] ?? 'active',
                     ]
                 );

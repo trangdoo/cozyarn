@@ -16,7 +16,9 @@
                 <a href="{{ $homePrefix }}#home" @if($isHome) data-section="home" class="active" @endif>Home</a>
                 <a href="/shop">Shop</a>
                 <a href="/blog">Blog</a>
-                <a href="{{ $homePrefix }}#about" @if($isHome) data-section="about" @endif>About us</a>
+                <a href="{{ $isHome ? $homePrefix.'#about' : route('about') }}"
+                   @if($isHome) data-section="about" @endif
+                   @if(request()->routeIs('about')) class="active" @endif>About us</a>
                 <a href="{{ $homePrefix }}#contact" @if($isHome) data-section="contact" @endif>Contact</a>
             </nav>
             <div class="header-actions">

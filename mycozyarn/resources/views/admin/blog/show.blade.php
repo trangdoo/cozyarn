@@ -5,8 +5,7 @@
 
 @php
     $active = 'blog';
-    $featuredList = session('admin_blogs_featured', []);
-    $isFeatured = ($post['featured'] ?? false) || \in_array($post['slug'], $featuredList, true);
+    $isFeatured = (bool) ($post['featured'] ?? false);
 @endphp
 
 @section('content')

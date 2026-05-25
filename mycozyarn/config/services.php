@@ -34,10 +34,16 @@ return [
         // checkout success khi user chọn payment=bank. Để trống → trang sẽ chỉ báo
         // "shop sẽ liên hệ gửi QR" như cũ (graceful fallback).
         'bank' => [
-            'bank'           => env('SEPAY_BANK', 'VCB'),       // mã ngân hàng theo SePay/VietQR (vd: VCB, MB, TCB)
-            'bank_name'      => env('SEPAY_BANK_NAME', ''),     // tên hiển thị (vd: "Vietcombank")
+            'bank'           => env('SEPAY_BANK', 'VCB'),
+            'bank_name'      => env('SEPAY_BANK_NAME', ''),
             'account_number' => env('SEPAY_ACCOUNT_NUMBER', ''),
             'account_name'   => env('SEPAY_ACCOUNT_NAME', ''),
+        ],
+
+        // Ví MoMo — hiển thị ở trang thanh toán khi user chọn payment=momo.
+        'momo' => [
+            'phone' => env('MOMO_PHONE', ''),
+            'name'  => env('MOMO_NAME', 'CozyYarn'),
         ],
     ],
 

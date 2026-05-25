@@ -9,8 +9,19 @@ class CartItem extends Model
     protected $fillable = [
         'cart_id',
         'product_id',
+        'variant',
+        'size',
         'quantity',
+        'selected',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'selected' => 'boolean',
+        ];
+    }
 
     // CartItem thuộc về Cart
     public function cart()

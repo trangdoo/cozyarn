@@ -58,7 +58,7 @@
 
             <div class="auth-tabs">
                 <a href="{{ route('login') }}" class="auth-tab auth-tab--ghost">LOGIN</a>
-                <a href="{{ route('register') }}" class="auth-tab auth-tab--ghost">SIGN IN</a>
+                <a href="{{ route('register') }}" class="auth-tab auth-tab--ghost">REGISTER</a>
             </div>
         </aside>
 

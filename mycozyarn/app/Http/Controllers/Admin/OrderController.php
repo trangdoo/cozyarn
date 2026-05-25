@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Order;
 use App\Support\AdminInbox;
+use App\Models\Review;
 use App\Support\OrderStore;
+use App\Support\ReviewStore;
 use App\Support\OrderTimeline;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -85,7 +87,7 @@ class OrderController extends Controller
         ));
 
         // Reviews cho đơn này
-        $allReviews = session('reviews', []);
+        $allReviews = ReviewStore::allKeyed();
         $orderReviews = [];
         foreach ($order['items'] ?? [] as $item) {
             $key = ($item['key'] ?? '');
@@ -298,15 +300,15 @@ class OrderController extends Controller
         $data = $request->validate(['content' => 'required|string|max:1000']);
 
         $reviewKey = "{$orderId}::{$itemKey}";
-        $reviews = session('reviews', []);
-        abort_unless(isset($reviews[$reviewKey]), 404);
+        $review = Review::where('order_id', (int) $orderId)->where('item_key', $itemKey)->first();
+        abort_unless($review, 404);
 
-        $reviews[$reviewKey]['admin_reply'] = [
+        $review->admin_reply = [
             'content'    => $data['content'],
             'by'         => auth()->user()->name ?? 'Admin',
             'created_at' => now()->toDateTimeString(),
         ];
-        session(['reviews' => $reviews]);
+        $review->save();
 
         return back()->with('cart_flash', 'Đã phản hồi đánh giá.');
     }

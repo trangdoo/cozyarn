@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Phiên bản** | v1.0.0 |
+| **Phiên bản** | v2.0.0 |
 | **Framework** | Laravel 13 (PHP 8.3) |
 | **CSDL** | MySQL 8 |
 | **Build asset** | Vite + Tailwind v4 |
@@ -78,7 +78,7 @@ Phía **admin** có dashboard quản lý người dùng / sản phẩm / danh m�
 - **Plugin system tự xây** — hook-based (kiểu WordPress) với 2 cơ chế `render` và `filter`.
 - **Hash mật khẩu client-side** (SHA-256 trên trình duyệt trước khi gửi server).
 - **Bảo vệ webhook bằng API key** (`Authorization: Apikey <key>`).
-- **Versioning** — file `VERSION`, helper `AppVersion::full()` hiển thị `1.0.0 (build abc1234)` ở footer admin.
+- **Versioning** — file `VERSION`, helper `AppVersion::full()` hiển thị `2.0.0 (build abc1234)` ở footer admin.
 - **Triển khai Docker** — Dockerfile multi-stage + docker-compose 3 service (app/web/db).
 - **Triển khai qua Cloudflare Tunnel** — đưa app local lên domain HTTPS công khai.
 
@@ -121,20 +121,25 @@ Phía **admin** có dashboard quản lý người dùng / sản phẩm / danh m�
 │  │  Plugin hooks: home.top, checkout.payment_extra,       │  │
 │  │                checkout.total                          │  │
 │  └────────────────────────────────────────────────────────┘  │
-│  Session (file)   ◄──── Cart, orders UI, reviews, chat       │
+│  Session (database) ◄──── Auth, rate-limit forgot password               │
 │       │                                                      │
 └───────┼──────────────────────────────────────────────────────┘
         │                                  ▲
-        │ syncPaymentFromDb()              │
-        ▼                                  │ POST /webhook/sepay
+        │ OrderStore / ReviewStore /       │
+        │ CartService / BlogStore /        │ POST /webhook/sepay
+        │ ChatThreads / AdminInbox         │
+        ▼                                  │
 ┌──────────────────────────────────┐   ┌───┴────────┐
 │        MySQL 8 (db container)    │   │   SePay    │
-│  orders, transactions, users…    │◄──┤   (bank)   │
-└──────────────────────────────────┘   └────────────┘
+│  users, products, carts, orders, │◄──┤ bank/MoMo  │
+│  reviews, blog, chat, notifs…    │   └────────────┘
+└──────────────────────────────────┘
 ```
 
 **Pattern chính:**
-- **Hybrid storage:** UI dùng session (cart, đơn hàng, review, chat) — chỉ `orders` + `transactions` lưu DB để webhook SePay khớp được bằng `order_id`.
+- **DB-first:** Cart, orders, reviews, blog, chat, admin notifications đều lưu MySQL. `resources/shop.php` và `resources/blog.php` chỉ dùng để **seed** lần đầu.
+- **Session tối thiểu:** auth, rate-limit login/register/forgot password.
+- **Checkout selection:** cột `cart_items.selected` (DB), không còn `session('checkout_keys')`.
 - **Repository pattern:** `App\Interfaces\*` → `App\Repositories\*` (bind trong `AppServiceProvider`).
 - **Plugin hook pattern:** `App\Plugin\Hook::render()` / `Hook::filter()` — kiểu WordPress, dispatcher tự xây.
 - **Theme manager:** `App\Support\ThemeManager` wrap igaster/laravel-theme, persist active theme ở `storage/app/active_theme.txt`.
@@ -207,7 +212,7 @@ Chi tiết & xử lý lỗi: xem [SETUP.md](SETUP.md) và [DEPLOY.md](DEPLOY.md)
 | `npm run build` | Build asset production (`public/build/`) |
 | `php artisan migrate --seed` | Tạo bảng + seed dữ liệu mẫu |
 | `php artisan migrate:fresh --seed` | Reset DB + seed lại từ đầu |
-| `php artisan test` | Chạy test (PHPUnit) |
+| `php artisan test` | Chạy test (PHPUnit) — cần MySQL + DB `cozyarn_test` (xem `phpunit.xml`) |
 | `php artisan theme:refresh-cache` | Refresh cache khi thêm skin mới |
 | `docker compose up -d --build` | Khởi động full stack qua Docker |
 | `docker compose logs -f app` | Xem log container app |
@@ -226,10 +231,10 @@ Sau khi `php artisan migrate --seed`, các tài khoản sau được tạo sẵn
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Admin | `tonggiabao8825@gmail.com` | `@Tonggiabao88` |
-| User mẫu | `tonggiabao.media@gmail.com` | `@Tonggiabao88` |
+| Admin | `admin@cozyyarn.vn` | `admin123` |
+| User mẫu | `user@cozyyarn.vn` | `user12345` |
 
-> **TODO:** Đối chiếu lại với `database/seeders/` thực tế; nếu seeder của bạn dùng credential khác thì cập nhật bảng trên.
+> Sau refactor DB-first, chạy `php artisan migrate:fresh --seed` để nạp lại toàn bộ dữ liệu mẫu (products, blog, coupons).
 
 **Tài khoản SePay sandbox** (chỉ cần nếu muốn test thanh toán end-to-end):
 - Đăng ký tại https://sepay.vn → vào **Cài đặt → Webhook** → set URL `https://<your-host>/webhook/sepay` + lấy `SEPAY_API_KEY` để đưa vào `.env`.
@@ -247,10 +252,20 @@ Sau khi `php artisan migrate --seed`, các tài khoản sau được tạo sẵn
 
 ## 11. Kết quả thực hiện
 
+### Đã hoàn thành (v2 — refactor DB-first)
+- ✓ **Schema gộp** — cart, orders, reviews, blog, chat, notifications lưu MySQL
+- ✓ **Shop & search** đọc products từ DB (admin CRUD sync realtime)
+- ✓ **Cart DB** per user — giá/stock validate server-side
+- ✓ **Auth** — password_reset_tokens, rate limit forgot password
+- ✓ **Blog DB** + likes DB; admin CRUD blog không còn session overlay
+- ✓ **MoMo checkout** — trang QR (cấu hình `MOMO_PHONE` trong `.env`)
+- ✓ **Home** dùng `layouts/public` + featured/blog từ DB
+- ✓ **Admin dashboard** — orders, reviews, notifs, chat từ DB
+
 ### Đã hoàn thành (v1.0.0)
 - ✓ Hệ thống auth đầy đủ (đăng ký, đăng nhập, quên mật khẩu, hash SHA-256 + bcrypt)
 - ✓ Catalog sản phẩm + tìm kiếm + danh mục
-- ✓ Giỏ hàng & checkout với 2 phương thức thanh toán
+- ✓ Giỏ hàng & checkout (COD, chuyển khoản, MoMo)
 - ✓ **Tích hợp SePay** — webhook khớp đơn theo `order_id` numeric
 - ✓ Quản lý đơn hàng phía user (hủy / trả hàng / xác nhận nhận)
 - ✓ Chat 1-1 user ↔ admin
@@ -263,12 +278,11 @@ Sau khi `php artisan migrate --seed`, các tài khoản sau được tạo sẵn
 - ✓ **Dockerfile + docker-compose** sẵn sàng deploy
 
 ### Hướng phát triển
-- Tích hợp thêm cổng thanh toán: MoMo, VNPay, ZaloPay.
+- Tích hợp thêm cổng thanh toán: VNPay, ZaloPay.
 - Đẩy realtime chat lên Reverb/Pusher (hiện đang polling).
-- Migrate session storage → DB hoàn toàn để hỗ trợ multi-server.
 - Thêm gợi ý sản phẩm dựa trên lịch sử mua.
 - Mobile app (React Native / Flutter).
-- Test coverage > 70% (hiện chỉ có placeholder test).
+- Test coverage (cần bật `pdo_sqlite` hoặc cấu hình DB test riêng).
 
 ---
 
@@ -293,8 +307,8 @@ mycozyarn/
 │   ├── build/                 # Vite output
 │   └── themes/{cozy,mint,night}/skin.css
 ├── resources/
-│   ├── shop.php               # data sản phẩm tĩnh
-│   ├── blog.php               # data bài viết tĩnh
+│   ├── shop.php               # seed products (runtime dùng DB)
+│   ├── blog.php               # seed blog posts (runtime dùng DB)
 │   ├── css/  js/
 │   └── views/                 # Blade templates
 ├── routes/web.php

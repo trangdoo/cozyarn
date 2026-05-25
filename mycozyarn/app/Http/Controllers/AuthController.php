@@ -6,6 +6,7 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Services\AuthService;
 use App\Services\UserService;
 use App\Support\ClientPasswordNormalizer;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function __construct(private readonly UserService $users) {}
+    public function __construct(
+        private readonly UserService $users,
+        private readonly AuthService $auth,
+    ) {}
 
     public function showLoginForm(Request $request)
     {
@@ -108,6 +112,13 @@ class AuthController extends Controller
     public function verifyForgotEmail(ForgotPasswordRequest $request)
     {
         $data = $request->validated();
+
+        if (!$this->auth->canRequestReset($data['email'])) {
+            return back()
+                ->withErrors(['email' => 'Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau.'])
+                ->withInput();
+        }
+
         $user = $this->users->findByEmail($data['email']);
 
         if (!$user) {
@@ -122,9 +133,9 @@ class AuthController extends Controller
                 ->withInput();
         }
 
-        // Lưu email đã xác thực vào session, cho phép sang bước đặt lại mật khẩu
-        $request->session()->put('password_reset_email', $user->email);
-        $request->session()->put('password_reset_expires_at', now()->addMinutes(15)->toDateTimeString());
+        $this->auth->recordResetAttempt($data['email']);
+        $this->auth->issuePasswordResetToken($user);
+        $this->auth->startResetSession($user->email);
 
         return redirect()->route('password.reset');
     }
@@ -133,25 +144,26 @@ class AuthController extends Controller
     {
         if (Auth::check()) return redirect('/');
 
-        $email   = $request->session()->get('password_reset_email');
-        $expires = $request->session()->get('password_reset_expires_at');
+        $email = $request->session()->get('password_reset_email');
 
-        if (!$email || !$expires || now()->gt($expires)) {
-            $request->session()->forget(['password_reset_email', 'password_reset_expires_at']);
+        if (!$this->auth->resetSessionIsValid($email)) {
+            $this->auth->clearResetSession();
             return redirect()->route('password.forgot')
                 ->withErrors(['email' => 'Phiên đặt lại mật khẩu đã hết hạn. Vui lòng thử lại.']);
         }
 
-        return view('user.auth.reset', ['email' => $email]);
+        return view('user.auth.reset', [
+            'email' => $email,
+            'demoToken' => session('password_reset_plain_token'),
+        ]);
     }
 
     public function resetPassword(ResetPasswordRequest $request)
     {
-        $email   = $request->session()->get('password_reset_email');
-        $expires = $request->session()->get('password_reset_expires_at');
+        $email = $request->session()->get('password_reset_email');
 
-        if (!$email || !$expires || now()->gt($expires)) {
-            $request->session()->forget(['password_reset_email', 'password_reset_expires_at']);
+        if (!$this->auth->resetSessionIsValid($email)) {
+            $this->auth->clearResetSession();
             return redirect()->route('password.forgot')
                 ->withErrors(['email' => 'Phiên đặt lại mật khẩu đã hết hạn. Vui lòng thử lại.']);
         }
@@ -161,12 +173,12 @@ class AuthController extends Controller
         try {
             $this->users->resetPasswordByEmail($email, $data['password']);
         } catch (\RuntimeException $e) {
-            $request->session()->forget(['password_reset_email', 'password_reset_expires_at']);
+            $this->auth->clearResetSession();
             return redirect()->route('password.forgot')
                 ->withErrors(['email' => $e->getMessage()]);
         }
 
-        $request->session()->forget(['password_reset_email', 'password_reset_expires_at']);
+        $this->auth->clearResetSession();
 
         return redirect()->route('login')
             ->with('cart_flash', 'Đổi mật khẩu thành công. Mời bạn đăng nhập.');

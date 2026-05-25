@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Interfaces\CartRepositoryInterface;
 use App\Interfaces\CategoryRepositoryInterface;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Interfaces\UserRepositoryInterface;
+use App\Repositories\CartRepository;
 use App\Repositories\CategoryRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\UserRepository;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
         UserRepositoryInterface::class     => UserRepository::class,
         CategoryRepositoryInterface::class => CategoryRepository::class,
         ProductRepositoryInterface::class  => ProductRepository::class,
+        CartRepositoryInterface::class     => CartRepository::class,
     ];
 
     public function register(): void

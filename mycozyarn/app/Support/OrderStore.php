@@ -78,7 +78,7 @@ class OrderStore
             foreach ($items as $key => $it) {
                 OrderItem::create([
                     'order_id'      => $order->id,
-                    'product_id'    => null,
+                    'product_id'    => $it['product_id'] ?? null,
                     'category_slug' => $it['category'] ?? null,
                     'product_slug'  => $it['slug']     ?? null,
                     'name'          => $it['name']     ?? '',
@@ -178,15 +178,16 @@ class OrderStore
     public static function toArray(Order $order): array
     {
         $items = $order->items->map(fn ($it) => [
-            'key'      => $it->item_key,
-            'category' => $it->category_slug,
-            'slug'     => $it->product_slug,
-            'name'     => $it->name,
-            'image'    => $it->image,
-            'price'    => (int) $it->price,
-            'qty'      => (int) $it->quantity,
-            'variant'  => $it->variant,
-            'size'     => $it->size,
+            'key'        => $it->item_key,
+            'category'   => $it->category_slug,
+            'slug'       => $it->product_slug,
+            'name'       => $it->name,
+            'image'      => $it->image,
+            'price'      => (int) $it->price,
+            'qty'        => (int) $it->quantity,
+            'variant'    => $it->variant,
+            'size'       => $it->size,
+            'product_id' => $it->product_id,
         ])->all();
 
         $fmt = fn ($v) => $v instanceof Carbon ? $v->toDateTimeString() : ($v ?? null);

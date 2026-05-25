@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Category;
 use App\Models\User;
+use App\Support\AdminInbox;
+use App\Support\ChatThreads;
+use App\Support\OrderStore;
 use App\Support\OrderTimeline;
+use App\Support\ReviewStore;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -14,8 +19,13 @@ class DashboardController extends Controller
 
     public function index(Request $request)
     {
-        $shop   = require resource_path('shop.php');
-        $orders = array_values(session('orders', []));
+        $orders = OrderStore::all();
+
+        // Danh mục từ DB cho biểu đồ doanh thu theo category
+        $categoryMap = [];
+        foreach (Category::orderBy('name')->get() as $cat) {
+            $categoryMap[$cat->slug] = ['name' => $cat->name, 'revenue' => 0, 'qty' => 0];
+        }
 
         // ═══════════ 1. Day picker ═══════════
         $dayInput = $request->query('day');
@@ -86,25 +96,25 @@ class DashboardController extends Controller
             if ($s === 'confirmed')                         $actionQueue['shipping']++;
             if ($s === 'return_requested')                  $actionQueue['return_req']++;
         }
-        foreach (session('reviews', []) as $r) {
+        foreach (ReviewStore::allKeyed() as $r) {
             if (empty($r['admin_reply'])) $actionQueue['review_noreply']++;
         }
 
-        // Low stock từ shop.php + overlay admin edit (nếu có field quantity)
+        // Low stock từ DB
         $lowStockItems = [];
-        foreach ($shop['products'] as $catSlug => $list) {
-            foreach ($list as $p) {
-                $stock = array_sum(array_column($p['variants'] ?? [], 'stock'));
-                if ($stock === 0) $stock = (int) ($p['quantity'] ?? 0);
-                if ($stock < self::LOW_STOCK_THRESHOLD) {
-                    $lowStockItems[] = [
-                        'name' => $p['name'],
-                        'slug' => $p['slug'],
-                        'category' => $catSlug,
-                        'image' => $p['image'] ?? '/images/1.jpg',
-                        'stock' => $stock,
-                    ];
-                }
+        foreach (\App\Models\Product::with('category')->where('status', 'active')->get() as $p) {
+            $stock = (int) $p->stock_quantity;
+            if (empty($stock) && !empty($p->variants)) {
+                $stock = array_sum(array_column($p->variants, 'stock'));
+            }
+            if ($stock < self::LOW_STOCK_THRESHOLD) {
+                $lowStockItems[] = [
+                    'name'     => $p->name,
+                    'slug'     => $p->slug,
+                    'category' => $p->category?->slug ?? '',
+                    'image'    => $p->thumbnail ?? '/images/1.jpg',
+                    'stock'    => $stock,
+                ];
             }
         }
         usort($lowStockItems, fn($a, $b) => $a['stock'] <=> $b['stock']);
@@ -128,10 +138,7 @@ class DashboardController extends Controller
         $this->fillBuckets($prev, $orders);
 
         // ═══════════ 5. Sales by category ═══════════
-        $categorySales = [];
-        foreach ($shop['categories'] as $slug => $cat) {
-            $categorySales[$slug] = ['name' => $cat['name'], 'revenue' => 0, 'qty' => 0];
-        }
+        $categorySales = $categoryMap;
         foreach ($orders as $o) {
             if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
             foreach ($o['items'] ?? [] as $it) {
@@ -194,7 +201,7 @@ class DashboardController extends Controller
         }
 
         // ═══════════ 9. Reviews summary ═══════════
-        $reviews = array_values(session('reviews', []));
+        $reviews = array_values(ReviewStore::allKeyed());
         $reviewStats = [
             'total' => \count($reviews),
             'avg'   => 0,
@@ -252,42 +259,33 @@ class DashboardController extends Controller
         ];
 
         // ═══════════ 11. Recent notifications ═══════════
-        $adminNotifs = array_values(session('notifications', []));
-        usort($adminNotifs, fn($a, $b) => strcmp($b['created_at'] ?? '', $a['created_at'] ?? ''));
-        $recentNotifications = \array_slice($adminNotifs, 0, 5);
+        $recentNotifications = array_values(AdminInbox::recent(5));
 
-        // ═══════════ 13. Recent chat threads ═══════════
-        $chatThreads = array_values(session('chats', []));
+        $chatThreads = ChatThreads::listAllForAdmin();
         foreach ($chatThreads as &$t) {
-            $lastRead = $t['last_read_by_shop'] ?? '1970-01-01 00:00:00';
-            $unread = 0;
-            foreach ($t['messages'] ?? [] as $m) {
-                if (($m['sender'] ?? '') === 'user' && ($m['created_at'] ?? '') > $lastRead) $unread++;
-            }
-            $t['unread'] = $unread;
+            $t['unread'] = $t['unread_count'] ?? 0;
         }
         unset($t);
         usort($chatThreads, function ($a, $b) {
-            // Unread threads first, then by updated_at
             if (($a['unread'] ?? 0) > 0 xor ($b['unread'] ?? 0) > 0) {
                 return ($b['unread'] ?? 0) <=> ($a['unread'] ?? 0);
             }
             return strcmp($b['updated_at'] ?? '', $a['updated_at'] ?? '');
         });
-        $recentChats = \array_slice($chatThreads, 0, 5);
+        $recentChats = array_slice($chatThreads, 0, 5);
 
         // ═══════════ 14. Recent reviews (with user name, order link) ═══════════
+        $ordersById = collect($orders)->keyBy('id');
         $allReviewsList = [];
-        foreach (session('reviews', []) as $key => $r) {
+        foreach (ReviewStore::allKeyed() as $key => $r) {
             $parts = explode('::', $key, 2);
             $r['_order_id'] = $parts[0] ?? '';
             $r['_item_key'] = $parts[1] ?? '';
-            // Find the user from the related order
             $r['_user_name'] = '—';
-            $r['_product_name'] = '';
-            $r['_product_image'] = '/images/1.jpg';
-            if ($r['_order_id'] && isset(session('orders', [])[$r['_order_id']])) {
-                $relatedOrder = session('orders', [])[$r['_order_id']];
+            $r['_product_name'] = $r['product_name'] ?? '';
+            $r['_product_image'] = $r['product_image'] ?? '/images/1.jpg';
+            if ($r['_order_id'] && isset($ordersById[$r['_order_id']])) {
+                $relatedOrder = $ordersById[$r['_order_id']];
                 $r['_user_name'] = $relatedOrder['name'] ?? '—';
                 foreach ($relatedOrder['items'] ?? [] as $it) {
                     if (($it['key'] ?? '') === $r['_item_key']) {
