@@ -18,7 +18,8 @@ class Order extends Model
         'note',
         'paid_at', 'confirmed_at', 'shipped_at', 'delivered_at', 'received_at',
         'cancelled_at', 'cancel_reason',
-        'return_requested_at', 'return_reason', 'return_evidence', 'refunded_at',
+        'return_requested_at', 'return_reason', 'return_rejection_reason', 'return_evidence', 'refunded_at',
+        'matched_transaction_id',
     ];
 
     protected $casts = [

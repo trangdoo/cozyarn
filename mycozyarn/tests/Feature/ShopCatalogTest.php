@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Product;
+use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,7 +17,7 @@ class ShopCatalogTest extends TestCase
 
         $response = $this->get(route('shop.index'));
         $response->assertOk();
-        $response->assertSee(Product::first()->name, false);
+        $response->assertSee(Category::first()->name, false);
     }
 
     public function test_authenticated_user_can_view_cart(): void

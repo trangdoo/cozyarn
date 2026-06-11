@@ -47,6 +47,14 @@ class UserRepository implements UserRepositoryInterface
             ->first();
     }
 
+    public function findByOAuth(string $provider, string $oauthId): ?User
+    {
+        return $this->model->newQuery()
+            ->where('oauth_provider', $provider)
+            ->where('oauth_id', $oauthId)
+            ->first();
+    }
+
     public function create(array $data): User
     {
         return $this->model->newQuery()->create($data);

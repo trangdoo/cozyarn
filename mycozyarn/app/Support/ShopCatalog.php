@@ -21,6 +21,7 @@ class ShopCatalog
                 'name'  => $cat->name,
                 'image' => $cat->image,
                 'desc'  => $cat->description,
+                'tag'   => $cat->tag ?? '',
             ];
         }
         return $map;
@@ -65,6 +66,7 @@ class ShopCatalog
             'tag'       => $p->tag,
             'variants'  => $variants,
             'sizes'     => $p->sizes ?? [],
+            'features'  => $p->features ?? [],
             'quantity'  => (int) $p->stock_quantity,
             'status'    => $p->status,
         ];

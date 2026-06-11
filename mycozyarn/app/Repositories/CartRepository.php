@@ -35,7 +35,7 @@ class CartRepository implements CartRepositoryInterface
         return null;
     }
 
-    public function addOrIncrement(int $userId, int $productId, ?string $variant, ?string $size, int $qty): CartItem
+    public function addOrIncrement(int $userId, int $productId, ?string $variant, ?string $size, int $qty, ?int $unitPrice = null): CartItem
     {
         $cart = $this->getOrCreateCart($userId);
         $variant = $variant ?: null;
@@ -50,6 +50,9 @@ class CartRepository implements CartRepositoryInterface
 
         if ($existing) {
             $existing->quantity += $qty;
+            if ($unitPrice !== null && $existing->unit_price === null) {
+                $existing->unit_price = $unitPrice;
+            }
             $existing->save();
             return $existing->load(['product.category']);
         }
@@ -60,6 +63,7 @@ class CartRepository implements CartRepositoryInterface
             'variant'    => $variant,
             'size'       => $size,
             'quantity'   => $qty,
+            'unit_price' => $unitPrice,
             'selected'   => true,
         ])->load(['product.category']);
     }
@@ -132,8 +136,18 @@ class CartRepository implements CartRepositoryInterface
     {
         $cart = Cart::where('user_id', $userId)->first();
         if ($cart) {
-            CartItem::where('cart_id', $cart->id)->update(['selected' => true]);
+            CartItem::where('cart_id', $cart->id)->update(['selected' => false]);
         }
+    }
+
+    public function itemKeyFromProduct(Product $product, ?string $variant, ?string $size): string
+    {
+        return CartSupport::makeKey(
+            $product->category?->slug ?? '',
+            $product->slug ?? '',
+            $variant,
+            $size,
+        );
     }
 
     public function itemKey(CartItem $item): string

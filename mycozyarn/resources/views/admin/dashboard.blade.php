@@ -100,26 +100,26 @@
                 [
                     'tone'  => 'pink',
                     'icon'  => '<path d="M12 2v20M6 6h9a3 3 0 0 1 0 6h-6a3 3 0 0 0 0 6h9"/>',
-                    'label' => 'Doanh thu',
+                    'label' => 'Doanh số',
                     'value' => $fmtVnd((int) $today['revenue']),
                 ],
                 [
                     'tone'  => 'blue',
                     'icon'  => '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-                    'label' => 'Đơn hàng',
-                    'value' => (string) $today['orders'],
+                    'label' => 'Đơn hoàn tất',
+                    'value' => (string) $today['completed'],
                 ],
                 [
                     'tone'  => 'orange',
                     'icon'  => '<circle cx="12" cy="12" r="9"/><path d="M9 12h6M12 9v6" stroke-linecap="round"/>',
-                    'label' => 'Giá trị TB/đơn',
+                    'label' => 'Giá trị TB/đơn HT',
                     'value' => $fmtVnd((int) $today['aov']),
                 ],
                 [
                     'tone'  => 'green',
-                    'icon'  => '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.7-3.4 5-5 8-5s6.3 1.6 8 5"/>',
-                    'label' => 'Khách mới',
-                    'value' => (string) $today['users'],
+                    'icon'  => '<path d="M12 8v4l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>',
+                    'label' => 'DT đang xử lý',
+                    'value' => $fmtVnd((int) ($today['inProgressRevenue'] ?? 0)),
                 ],
             ];
         @endphp
@@ -142,8 +142,8 @@
         <section class="dash-card dash-card--chart">
             <header class="dash-card__head">
                 <div>
-                    <h2>Doanh thu & Đơn hàng</h2>
-                    <small>Biểu đồ xu hướng {{ $rangeLabel }}</small>
+                    <h2>Doanh số & Đơn hoàn tất</h2>
+                    <small>Chỉ tính đơn admin đã xác nhận hoàn tất · {{ $rangeLabel }}</small>
                 </div>
                 <div class="dash-chart__head-right">
                     <a href="{{ route('admin.orders.export', ['format' => 'csv']) }}" class="dash-chart__export-btn" title="Xuất báo cáo đơn hàng CSV">
@@ -177,14 +177,14 @@
                 <button type="button" class="dash-chart__tab is-active" data-chart-tab="revenue" role="tab" aria-selected="true">
                     <span class="dash-chart__tab-dot" style="background:#b55a82"></span>
                     <div class="dash-chart__tab-body">
-                        <small>Doanh thu {{ $rangeLabel }}</small>
+                        <small>Doanh số {{ $rangeLabel }}</small>
                         <strong>{{ number_format(array_sum($chart['revenue']), 0, ',', '.') }}₫</strong>
                     </div>
                 </button>
                 <button type="button" class="dash-chart__tab" data-chart-tab="orders" role="tab" aria-selected="false">
                     <span class="dash-chart__tab-dot" style="background:#7c6cdc"></span>
                     <div class="dash-chart__tab-body">
-                        <small>Đơn hàng {{ $rangeLabel }}</small>
+                        <small>Đơn hoàn tất {{ $rangeLabel }}</small>
                         <strong>{{ array_sum($chart['orders']) }} đơn</strong>
                     </div>
                 </button>
@@ -217,6 +217,14 @@
                         <small>Đã xác nhận, chờ bàn giao vận chuyển</small>
                     </div>
                     <span class="dash-queue__count">{{ $actionQueue['shipping'] }}</span>
+                </a>
+                <a href="{{ route('admin.orders.index', ['status' => 'delivered']) }}" class="dash-queue__item @if(($actionQueue['delivered'] ?? 0) > 0) is-active @endif">
+                    <span class="dash-queue__icon" style="background:#d4efdb;color:#2f6a42">✓</span>
+                    <div class="dash-queue__body">
+                        <strong>Chờ hoàn tất</strong>
+                        <small>Đã giao — xác nhận để ghi doanh số</small>
+                    </div>
+                    <span class="dash-queue__count">{{ $actionQueue['delivered'] ?? 0 }}</span>
                 </a>
                 <a href="{{ route('admin.orders.index', ['status' => 'return_requested']) }}" class="dash-queue__item @if($actionQueue['return_req'] > 0) is-active is-warning @endif">
                     <span class="dash-queue__icon" style="background:#fff0d9;color:#b15e1f">↻</span>

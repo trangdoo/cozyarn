@@ -23,6 +23,7 @@ class Product extends Model
         'thumbnail',
         'variants',
         'sizes',
+        'features',
         'status',
     ];
 
@@ -34,6 +35,7 @@ class Product extends Model
             'stock_quantity' => 'integer',
             'variants'       => 'array',
             'sizes'          => 'array',
+            'features'       => 'array',
         ];
     }
 

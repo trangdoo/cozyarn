@@ -40,6 +40,11 @@ class ChatThread extends Model
         return $this->hasMany(ChatMessage::class, 'thread_id')->orderBy('created_at');
     }
 
+    public function latestMessage(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ChatMessage::class, 'thread_id')->latestOfMany();
+    }
+
     /**
      * Số tin nhắn từ user mà shop chưa đọc (cho admin).
      */

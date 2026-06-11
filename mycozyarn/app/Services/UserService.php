@@ -48,14 +48,16 @@ class UserService
     public function create(array $data): User
     {
         $payload = [
-            'name'     => trim((string) ($data['name'] ?? '')),
-            'email'    => strtolower(trim((string) ($data['email'] ?? ''))),
-            'password' => (string) ($data['password'] ?? ''),
-            'phone'    => $data['phone']   ?? null,
-            'address'  => $data['address'] ?? null,
-            'avatar'   => $data['avatar']  ?? null,
-            'role'     => $data['role']    ?? 'user',
-            'status'   => $data['status']  ?? 'active',
+            'name'           => trim((string) ($data['name'] ?? '')),
+            'email'          => strtolower(trim((string) ($data['email'] ?? ''))),
+            'password'       => (string) ($data['password'] ?? ''),
+            'phone'          => $data['phone']   ?? null,
+            'address'        => $data['address'] ?? null,
+            'avatar'         => $data['avatar']  ?? null,
+            'role'           => $data['role']    ?? 'user',
+            'status'         => $data['status']  ?? 'active',
+            'oauth_provider' => $data['oauth_provider'] ?? null,
+            'oauth_id'       => $data['oauth_id'] ?? null,
         ];
 
         return $this->users->create($payload);
@@ -228,5 +230,59 @@ class UserService
                 'accountAgeDays' => $accountAgeDays,
             ],
         ];
+    }
+
+    /**
+     * Đăng nhập / đăng ký qua Google hoặc Facebook.
+     *
+     * @param  \Laravel\Socialite\Contracts\User  $socialUser
+     */
+    public function findOrCreateFromOAuth(string $provider, object $socialUser): User
+    {
+        $oauthId = (string) $socialUser->getId();
+        $email   = strtolower(trim((string) ($socialUser->getEmail() ?? '')));
+        $name    = trim((string) ($socialUser->getName() ?? $socialUser->getNickname() ?? 'User'));
+        $avatar  = $socialUser->getAvatar();
+
+        $user = $this->users->findByOAuth($provider, $oauthId);
+        if ($user) {
+            if (! $this->isActive($user)) {
+                throw new RuntimeException(__('messages.auth.login_failed'));
+            }
+            if ($avatar && ! $user->avatar) {
+                $this->users->update($user, ['avatar' => $avatar]);
+            }
+
+            return $user->refresh();
+        }
+
+        if ($email !== '') {
+            $existing = $this->findByEmail($email);
+            if ($existing) {
+                if (! $this->isActive($existing)) {
+                    throw new RuntimeException(__('messages.auth.login_failed'));
+                }
+                $this->users->update($existing, [
+                    'oauth_provider' => $provider,
+                    'oauth_id'       => $oauthId,
+                    'avatar'         => $existing->avatar ?: $avatar,
+                ]);
+
+                return $existing->refresh();
+            }
+        } else {
+            throw new RuntimeException('Không lấy được email từ tài khoản ' . ucfirst($provider) . '. Vui lòng cấp quyền email.');
+        }
+
+        return $this->create([
+            'name'           => $name,
+            'email'          => $email,
+            'password'       => bin2hex(random_bytes(32)),
+            'avatar'         => $avatar,
+            'oauth_provider' => $provider,
+            'oauth_id'       => $oauthId,
+            'role'           => 'user',
+            'status'         => 'active',
+        ]);
     }
 }

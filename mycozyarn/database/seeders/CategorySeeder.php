@@ -22,6 +22,7 @@ class CategorySeeder extends Seeder
                 [
                     'name'        => (string) ($c['name'] ?? $slug),
                     'description' => $c['desc'] ?? null,
+                    'tag'         => $c['tag'] ?? null,
                     'image'       => $c['image'] ?? null,
                 ]
             );

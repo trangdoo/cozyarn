@@ -7,6 +7,7 @@ use App\Support\ThemeManager;
 use Closure;
 use Igaster\LaravelTheme\Facades\Theme;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -66,9 +67,36 @@ class ApplyTheme
 
         $html = $this->injectSkinLink($html);
         $html = $this->injectHookOutputs($html);
+        $html = $this->injectAgentWidget($html, $request);
 
         $response->setContent($html);
         return $response;
+    }
+
+    /** Gắn widget AI nếu layout chưa include (fallback cho mọi trang HTML). */
+    private function injectAgentWidget(string $html, Request $request): string
+    {
+        if (!config('agent.enabled', true) || str_contains($html, 'data-agent')) {
+            return $html;
+        }
+
+        $path = trim($request->path(), '/');
+        $isAdmin = str_starts_with($path, 'admin');
+        if ($isAdmin && (!Auth::check() || !Auth::user()?->isAdmin())) {
+            return $html;
+        }
+
+        try {
+            $widget = view('partials.agent-widget', [
+                'agentStreamUrl' => $isAdmin ? '/admin/agent/chat/stream' : '/agent/chat/stream',
+                'agentMode' => $isAdmin ? 'admin' : 'user',
+            ])->render();
+        } catch (\Throwable) {
+            return $html;
+        }
+
+        $out = preg_replace('#</body>#i', $widget . '</body>', $html, 1);
+        return $out ?? $html;
     }
 
     private function injectSkinLink(string $html): string

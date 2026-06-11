@@ -45,6 +45,7 @@ class ProductSeeder extends Seeder
                         'thumbnail'      => $p['image'] ?? '/images/1.jpg',
                         'variants'       => $p['variants'] ?? null,
                         'sizes'          => $p['sizes'] ?? null,
+                        'features'       => $p['features'] ?? null,
                         'status'         => $p['status'] ?? 'active',
                     ]
                 );

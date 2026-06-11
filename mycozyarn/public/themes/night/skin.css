@@ -13,15 +13,26 @@ html {
 }
 
 body {
+    background: #ece6f0 !important;
+}
+
+/*
+ * Filter trên .home-page / .admin-shell — KHÔNG đặt trên body.
+ * filter trên body phá position:fixed (robot AI, back-to-top, modal chat).
+ */
+.home-page,
+.admin-shell {
     filter: invert(0.92) hue-rotate(180deg);
-    background: #ece6f0 !important;  /* sau invert sẽ thành #131a0f-ish, gần đen */
 }
 
 /* Khôi phục ảnh / video / picture / element gắn data-no-filter */
-body img,
-body video,
-body picture,
-body [data-no-filter] {
+.home-page img,
+.home-page video,
+.home-page picture,
+.admin-shell img,
+.admin-shell video,
+.admin-shell picture,
+[data-no-filter] {
     filter: invert(1) hue-rotate(180deg);
 }
 

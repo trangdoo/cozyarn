@@ -12,14 +12,16 @@ class CartItem extends Model
         'variant',
         'size',
         'quantity',
+        'unit_price',
         'selected',
     ];
 
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
-            'selected' => 'boolean',
+            'quantity'   => 'integer',
+            'unit_price' => 'decimal:2',
+            'selected'   => 'boolean',
         ];
     }
 

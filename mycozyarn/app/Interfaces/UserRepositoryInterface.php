@@ -23,6 +23,8 @@ interface UserRepositoryInterface
 
     public function findByEmail(string $email): ?User;
 
+    public function findByOAuth(string $provider, string $oauthId): ?User;
+
     /**
      * Tạo user mới. Caller có trách nhiệm normalize input;
      * password sẽ tự hash qua cast của model.

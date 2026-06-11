@@ -7,6 +7,7 @@ use App\Http\Requests\User\UpdateProfileRequest;
 use App\Models\Order;
 use App\Services\UserService;
 use App\Support\Notifications;
+use App\Support\OrderStatus;
 use App\Support\OrderStore;
 use App\Support\OrderTimeline;
 use App\Support\ReviewStore;
@@ -48,7 +49,7 @@ class UserController extends Controller
     public function orders()
     {
         return view('user.account.orders', [
-            'orders' => $this->filterUserOrders(fn($o) => !\in_array($o['status'] ?? '', ['cancelled', 'returned', 'return_requested', 'received'], true)),
+            'orders' => $this->filterUserOrders(fn($o) => OrderStatus::isInProgress($o)),
             'activeTab' => 'active',
         ]);
     }
@@ -56,7 +57,7 @@ class UserController extends Controller
     public function completedOrders()
     {
         return view('user.account.orders', [
-            'orders' => $this->filterUserOrders(fn($o) => ($o['status'] ?? '') === 'received'),
+            'orders' => $this->filterUserOrders(fn($o) => OrderStatus::isCompleted($o)),
             'activeTab' => 'completed',
         ]);
     }
@@ -87,21 +88,22 @@ class UserController extends Controller
         $allReviews = ReviewStore::forOrder((int) $order['id'], (int) Auth::id());
         $itemReviews = $allReviews;
 
-        $stageKey = OrderTimeline::currentKey($order);
+        $stageKey = OrderStatus::stageOf($order);
         $rawStatus = $order['status'] ?? '';
         // Khi user đã xác nhận nhận hàng (status=received) — coi như hoàn tất, không còn confirm/return
         $isReceived = $rawStatus === 'received';
         $isReturned = \in_array($rawStatus, ['returned', 'return_requested'], true);
 
-        $canCancel          = \in_array($stageKey, ['placed', 'pending', 'confirmed'], true)
-                              && !\in_array($rawStatus, ['cancelled', 'returned', 'return_requested', 'received'], true);
-        $canConfirmReceived = $stageKey === 'delivered' && !$isReceived && !$isReturned && $rawStatus !== 'cancelled';
-        $canReturn          = $stageKey === 'delivered' && !$isReceived && !$isReturned && $rawStatus !== 'cancelled';
+        $canCancel          = \in_array($stageKey, ['pending', 'placed', 'confirmed'], true)
+                              && OrderStatus::isInProgress($order);
+        $canConfirmReceived = $stageKey === 'delivered' && OrderStatus::isInProgress($order);
+        $canReturn          = $stageKey === 'delivered' && OrderStatus::isInProgress($order);
 
         return view('user.account.order-detail', [
             'order'               => $order,
             'timeline'            => $timeline,
             'itemReviews'         => $itemReviews,
+            'rawStatus'           => $rawStatus,
             'canReview'           => !$timeline['cancelled'] && $isReceived && !$isReturned,
             'canCancel'           => $canCancel,
             'canConfirmReceived'  => $canConfirmReceived,
@@ -150,6 +152,8 @@ class UserController extends Controller
             'cancel_reason' => $reason !== '' ? $reason : 'Không có lý do cụ thể',
         ]);
 
+        app(\App\Services\InventoryService::class)->restoreForOrderItems($order['items'] ?? []);
+
         Notifications::push([
             'id'      => "ORDER-{$id}-cancelled",
             'type'    => 'order',
@@ -168,7 +172,7 @@ class UserController extends Controller
         $order = OrderStore::findForUser($id, (int) Auth::id());
         abort_unless($order, 404);
 
-        $stageKey = OrderTimeline::currentKey($order);
+        $stageKey = OrderStatus::stageOf($order);
         if ($stageKey !== 'delivered') {
             return back()->with('cart_flash', 'Chỉ có thể yêu cầu trả hàng sau khi đơn đã giao thành công.');
         }

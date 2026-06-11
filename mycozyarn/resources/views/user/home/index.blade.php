@@ -12,53 +12,21 @@
                 <button class="carousel-nav prev" aria-label="Previous slide">‹</button>
 
                 <div class="carousel-track" data-carousel>
+                    @foreach($site['carousel'] as $slide)
                     <article class="slide-card">
-                        <div class="slide-bg tone-1">
-                            <img src="/images/1.jpg" alt="Handmade Yarn" class="slide-img">
+                        <div class="slide-bg {{ $slide['tone'] }}">
+                            <img src="{{ $slide['image'] }}" alt="{{ $slide['title'] }}" class="slide-img">
                         </div>
                         <div class="card-content">
-                            <small>Welcome to</small>
-                            <h2>Handmade Yarn Products</h2>
-                            <p>Discover beautiful handmade yarn and accessories for your every project.</p>
-                            <a class="btn-main" href="{{ route('shop.index') }}">SHOP NOW</a>
+                            @if(!empty($slide['small']))
+                            <small>{{ $slide['small'] }}</small>
+                            @endif
+                            <h2>{{ $slide['title'] }}</h2>
+                            <p>{{ $slide['desc'] }}</p>
+                            <a class="btn-main" href="{{ $slide['btn_url'] }}">{{ $slide['btn_text'] }}</a>
                         </div>
                     </article>
-
-                    <article class="slide-card">
-                        <div class="slide-bg tone-2">
-                            <img src="/images/2.jpg" alt="Pastel Fibers" class="slide-img">
-                        </div>
-                        <div class="card-content">
-                            <small>Cozy collection</small>
-                            <h2>Soft Pastel Fibers</h2>
-                            <p>Pick premium yarn bundles to bring comfort and warmth to your creations.</p>
-                            <a class="btn-main" href="{{ route('shop.index') }}">SHOP NOW</a>
-                        </div>
-                    </article>
-
-                    <article class="slide-card">
-                        <div class="slide-bg tone-3">
-                            <img src="/images/3.jpg" alt="Needles & Tools" class="slide-img">
-                        </div>
-                        <div class="card-content">
-                            <small>Maker essentials</small>
-                            <h2>Needles & Cute Tools</h2>
-                            <p>Everything you need from starter kits to pro tools in one sweet place.</p>
-                            <a class="btn-main" href="{{ route('shop.index') }}">SHOP NOW</a>
-                        </div>
-                    </article>
-
-                    <article class="slide-card">
-                        <div class="slide-bg tone-4">
-                            <img src="/images/4.jpg" alt="Starter Packs" class="slide-img">
-                        </div>
-                        <div class="card-content">
-                            <small>Try new patterns</small>
-                            <h2>Creative Starter Packs</h2>
-                            <p>Follow ready templates and create handmade gifts for friends and family.</p>
-                            <a class="btn-main" href="{{ route('shop.index') }}">SHOP NOW</a>
-                        </div>
-                    </article>
+                    @endforeach
                 </div>
 
                 <button class="carousel-nav next" aria-label="Next slide">›</button>
@@ -86,12 +54,8 @@
                     <svg class="ornament-diamond" viewBox="0 0 20 20"><path d="M10 2 L18 10 L10 18 L2 10 Z" fill="currentColor"/></svg>
                     <span class="ornament-line"></span>
                 </div>
-                <p class="tagline-sub">Chào mừng bạn đến với CozyYarn</p>
-                <p class="shop-tagline">
-                    Tiệm len handmade nhỏ xinh - nơi mỗi cuộn len<br>
-                    được chọn lọc kỹ càng để mang đến sự ấm áp<br>
-                    và cảm hứng sáng tạo cho bạn.
-                </p>
+                <p class="tagline-sub">{{ $site['home_tagline']['sub'] }}</p>
+                <p class="shop-tagline">{!! nl2br(e($site['home_tagline']['body'])) !!}</p>
             </div>
 
             <div class="tagline-deco tagline-deco--right" aria-hidden="true">
@@ -432,23 +396,23 @@
 
                         @php
                         $reviews = [
-                            ['name'=>'Nguyễn Minh Anh',   'stars'=>5, 'img'=>'review1', 'initials'=>'Minh+Anh',
+                            ['name'=>'Nguyễn Minh Anh',   'stars'=>5, 'img'=>'1', 'initials'=>'Minh+Anh',
                              'text'=>'Len mềm mịn, màu sắc chuẩn y ảnh. Đóng gói kỹ càng, giao hàng nhanh. Mình đã mua lần 3 rồi và chắc chắn sẽ còn quay lại!'],
-                            ['name'=>'Trần Thị Bảo Châu',  'stars'=>5, 'img'=>'review2', 'initials'=>'Bao+Chau',
+                            ['name'=>'Trần Thị Bảo Châu',  'stars'=>5, 'img'=>'2', 'initials'=>'Bao+Chau',
                              'text'=>'Shop rất nhiệt tình tư vấn. Mình mới học móc và được hỗ trợ chọn loại len phù hợp cho người mới. Sẽ ủng hộ lâu dài!'],
-                            ['name'=>'Lê Thanh Hương',     'stars'=>4, 'img'=>'review3', 'initials'=>'Thanh+Huong',
+                            ['name'=>'Lê Thanh Hương',     'stars'=>4, 'img'=>'3', 'initials'=>'Thanh+Huong',
                              'text'=>'Len đẹp, chất lượng tốt. Giao hàng hơi chậm 1 ngày nhưng nhìn chung vẫn hài lòng. Màu pastel rất dễ phối.'],
-                            ['name'=>'Phạm Ngọc Linh',     'stars'=>5, 'img'=>'review4', 'initials'=>'Ngoc+Linh',
+                            ['name'=>'Phạm Ngọc Linh',     'stars'=>5, 'img'=>'4', 'initials'=>'Ngoc+Linh',
                              'text'=>'Đặt combo len làm thú bông, được tặng kèm kim móc xinh xắn. Chất len không bị xù sau khi hoàn thiện sản phẩm. Quá yêu shop!'],
-                            ['name'=>'Hoàng Khánh Vân',    'stars'=>5, 'img'=>'review5', 'initials'=>'Khanh+Van',
+                            ['name'=>'Hoàng Khánh Vân',    'stars'=>5, 'img'=>'5', 'initials'=>'Khanh+Van',
                              'text'=>'Bao bì quá xinh, nhìn như quà tặng vậy. Len mịn, không bị rối. Mình mua để làm quà sinh nhật bạn, ai cũng khen!'],
-                            ['name'=>'Đinh Thùy Liên',     'stars'=>5, 'img'=>'review6', 'initials'=>'Thuy+Lien',
+                            ['name'=>'Đinh Thùy Liên',     'stars'=>5, 'img'=>'6', 'initials'=>'Thuy+Lien',
                              'text'=>'Màu len đẹp hơn mình tưởng, tone màu kem và hồng nude rất tinh tế. Sợi len đều tay, móc ra sản phẩm rất mịn. Chắc chắn mua thêm!'],
-                            ['name'=>'Ngô Bảo Trân',       'stars'=>5, 'img'=>'review7', 'initials'=>'Bao+Tran',
+                            ['name'=>'Ngô Bảo Trân',       'stars'=>5, 'img'=>'1', 'initials'=>'Bao+Tran',
                              'text'=>'Lần đầu mua len online mà cảm thấy rất yên tâm. Mô tả sản phẩm chính xác, phản hồi tin nhắn nhanh, len giao đúng màu.'],
-                            ['name'=>'Vũ Minh Châu',       'stars'=>4, 'img'=>'review8', 'initials'=>'Minh+Chau',
+                            ['name'=>'Vũ Minh Châu',       'stars'=>4, 'img'=>'2', 'initials'=>'Minh+Chau',
                              'text'=>'Chất len ổn, giá hợp lý. Mình dùng để móc túi tote mini, kết quả rất ưng. Sẽ thử thêm các màu khác lần sau.'],
-                            ['name'=>'Phan Thu Hà',        'stars'=>5, 'img'=>'review9', 'initials'=>'Thu+Ha',
+                            ['name'=>'Phan Thu Hà',        'stars'=>5, 'img'=>'3', 'initials'=>'Thu+Ha',
                              'text'=>'Shop có nhiều màu len để chọn, team màu pastel của shop đẹp lắm. Mình mua 6 cuộn một lúc mà vẫn thấy thiếu haha!'],
                         ];
                         @endphp
@@ -571,26 +535,36 @@
 
                 {{-- Social icons scattered --}}
                 <div class="hero-social" aria-label="Mạng xã hội">
-                    <a href="https://www.facebook.com/ne.mituot.257" class="hsc hsc--fb" target="_blank" rel="noopener" title="Facebook">
+                    @if(!empty($site['social']['facebook']))
+                    <a href="{{ $site['social']['facebook'] }}" class="hsc hsc--fb" target="_blank" rel="noopener" title="Facebook">
                         <svg class="sc-bow" viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C16 8 7 3 5 7C3 11 11 12 20 12Z" fill="currentColor"/><path d="M20 12C16 16 7 21 5 17C3 13 11 12 20 12Z" fill="currentColor" opacity="0.7"/><path d="M20 12C24 8 33 3 35 7C37 11 29 12 20 12Z" fill="currentColor"/><path d="M20 12C24 16 33 21 35 17C37 13 29 12 20 12Z" fill="currentColor" opacity="0.7"/><ellipse cx="20" cy="12" rx="4" ry="3" fill="currentColor"/></svg>
                         <svg class="hsc-logo" viewBox="0 0 24 24"><path d="M17 4h-3a5 5 0 0 0-5 5v3H6v4h3v8h4v-8h3l1-4h-4V9a1 1 0 0 1 1-1h3V4z" fill="white"/></svg>
                     </a>
-                    <a href="https://www.facebook.com/messages/e2ee/t/7308852142511151" class="hsc hsc--ms" target="_blank" rel="noopener" title="Messenger">
+                    @endif
+                    @if(!empty($site['social']['messenger']))
+                    <a href="{{ $site['social']['messenger'] }}" class="hsc hsc--ms" target="_blank" rel="noopener" title="Messenger">
                         <svg class="sc-bow" viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C16 8 7 3 5 7C3 11 11 12 20 12Z" fill="currentColor"/><path d="M20 12C16 16 7 21 5 17C3 13 11 12 20 12Z" fill="currentColor" opacity="0.7"/><path d="M20 12C24 8 33 3 35 7C37 11 29 12 20 12Z" fill="currentColor"/><path d="M20 12C24 16 33 21 35 17C37 13 29 12 20 12Z" fill="currentColor" opacity="0.7"/><ellipse cx="20" cy="12" rx="4" ry="3" fill="currentColor"/></svg>
                         <svg class="hsc-logo" viewBox="0 0 24 24" fill="white"><path d="M12 2C6.5 2 2 6.1 2 11.2c0 2.9 1.4 5.4 3.6 7.1v3.5l3.3-1.8c.9.2 1.8.3 2.8.3 5.5 0 10-4.1 10-9.1S17.5 2 12 2zm1 12.3-2.5-2.7-4.9 2.7 5.4-5.7 2.6 2.7 4.8-2.7-5.4 5.7z"/></svg>
                     </a>
-                    <a href="https://www.tiktok.com/@_doo.ttter" class="hsc hsc--tt" target="_blank" rel="noopener" title="TikTok">
+                    @endif
+                    @if(!empty($site['social']['tiktok']))
+                    <a href="{{ $site['social']['tiktok'] }}" class="hsc hsc--tt" target="_blank" rel="noopener" title="TikTok">
                         <svg class="sc-bow" viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C16 8 7 3 5 7C3 11 11 12 20 12Z" fill="currentColor"/><path d="M20 12C16 16 7 21 5 17C3 13 11 12 20 12Z" fill="currentColor" opacity="0.7"/><path d="M20 12C24 8 33 3 35 7C37 11 29 12 20 12Z" fill="currentColor"/><path d="M20 12C24 16 33 21 35 17C37 13 29 12 20 12Z" fill="currentColor" opacity="0.7"/><ellipse cx="20" cy="12" rx="4" ry="3" fill="currentColor"/></svg>
                         <svg class="hsc-logo" viewBox="0 0 24 24" fill="white"><path d="M19.6 8.2a4.8 4.8 0 0 1-4.6-4.2H12v10.5a2.4 2.4 0 1 1-1.7-2.3V9.4A5.4 5.4 0 1 0 15 14.4V9.9a7.7 7.7 0 0 0 4.6 1.5V8.6l-.0-.4z"/></svg>
                     </a>
-                    <a href="https://www.instagram.com/_t.298/" class="hsc hsc--ig" target="_blank" rel="noopener" title="Instagram">
+                    @endif
+                    @if(!empty($site['social']['instagram']))
+                    <a href="{{ $site['social']['instagram'] }}" class="hsc hsc--ig" target="_blank" rel="noopener" title="Instagram">
                         <svg class="sc-bow" viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C16 8 7 3 5 7C3 11 11 12 20 12Z" fill="currentColor"/><path d="M20 12C16 16 7 21 5 17C3 13 11 12 20 12Z" fill="currentColor" opacity="0.7"/><path d="M20 12C24 8 33 3 35 7C37 11 29 12 20 12Z" fill="currentColor"/><path d="M20 12C24 16 33 21 35 17C37 13 29 12 20 12Z" fill="currentColor" opacity="0.7"/><ellipse cx="20" cy="12" rx="4" ry="3" fill="currentColor"/></svg>
                         <svg class="hsc-logo" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.5" cy="6.5" r="1.2" fill="white" stroke="none"/></svg>
                     </a>
-                    <a href="#" class="hsc hsc--zl" target="_blank" rel="noopener" title="Zalo">
+                    @endif
+                    @if(!empty($site['social']['zalo']))
+                    <a href="{{ $site['social']['zalo'] }}" class="hsc hsc--zl" target="_blank" rel="noopener" title="Zalo">
                         <svg class="sc-bow" viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C16 8 7 3 5 7C3 11 11 12 20 12Z" fill="currentColor"/><path d="M20 12C16 16 7 21 5 17C3 13 11 12 20 12Z" fill="currentColor" opacity="0.7"/><path d="M20 12C24 8 33 3 35 7C37 11 29 12 20 12Z" fill="currentColor"/><path d="M20 12C24 16 33 21 35 17C37 13 29 12 20 12Z" fill="currentColor" opacity="0.7"/><ellipse cx="20" cy="12" rx="4" ry="3" fill="currentColor"/></svg>
                         <svg class="hsc-logo" viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="16" rx="4" stroke="white" stroke-width="1.8"/><path d="M7 9h5l-5 6h6M13 9l3 3-3 3" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </a>
+                    @endif
                 </div>
             </div>
 
@@ -621,7 +595,7 @@
                             <svg viewBox="0 0 24 24" fill="none"><path d="M6.6 10.8a15.4 15.4 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.5 11.5 0 0 0 3.6.6 1 1 0 0 1 1 1V18a1 1 0 0 1-1 1A17 17 0 0 1 3 5a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1L6.6 10.8Z" stroke="currentColor" stroke-width="1.8"/></svg>
                         </div>
                         <span class="ci-label">Điện thoại</span>
-                        <span class="ci-val">0346543266</span>
+                        <span class="ci-val">{{ $site['contact']['phone'] }}</span>
                         <p class="ci-desc">Thứ 2 – Thứ 7, 8:00 – 20:00</p>
                     </div>
                     <div class="ci-card">
@@ -629,7 +603,7 @@
                             <svg viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M2 8 L12 14 L22 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                         </div>
                         <span class="ci-label">Email</span>
-                        <span class="ci-val">trangsocute2908@gmail.com</span>
+                        <span class="ci-val">{{ $site['contact']['email'] }}</span>
                         <p class="ci-desc">Phản hồi trong vòng 24 giờ</p>
                     </div>
                     <div class="ci-card">
@@ -637,8 +611,8 @@
                             <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.9-3.1-7-7-7Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
                         </div>
                         <span class="ci-label">Địa chỉ</span>
-                        <span class="ci-val">Mỹ Đình, Hà Nội</span>
-                        <p class="ci-desc">Nam Từ Liêm, Hà Nội, Việt Nam</p>
+                        <span class="ci-val">{{ $site['contact']['address'] }}</span>
+                        <p class="ci-desc">{{ $site['contact']['address'] }}</p>
                     </div>
                 </div>
 

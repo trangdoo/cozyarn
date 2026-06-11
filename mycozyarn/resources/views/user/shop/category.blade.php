@@ -14,7 +14,7 @@
             <span aria-hidden="true">›</span>
             <span class="policy-breadcrumb__current">{{ $category['name'] }}</span>
         </nav>
-        <span class="section-chip">{{ $category['tag'] }}</span>
+        <span class="section-chip">{{ $category['tag'] ?? $category['name'] }}</span>
         <h1 class="shop-hero__title">{{ $category['name'] }}</h1>
         <p class="shop-hero__sub">{{ $category['desc'] }}</p>
     </div>

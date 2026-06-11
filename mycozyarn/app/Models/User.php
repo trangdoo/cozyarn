@@ -20,6 +20,8 @@ class User extends Authenticatable
         'avatar',
         'role',
         'status',
+        'oauth_provider',
+        'oauth_id',
     ];
 
     protected $hidden = [

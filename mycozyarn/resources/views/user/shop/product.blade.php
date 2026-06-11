@@ -230,7 +230,7 @@
                 @endauth
 
                 <ul class="pd-features">
-                    @foreach($product['features'] as $feat)
+                    @foreach(($product['features'] ?? []) as $feat)
                         <li>
                             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity="0.15"/><path d="M5 8 L7 10 L11 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             {{ $feat }}
@@ -294,7 +294,7 @@
                             <span class="pd-desc__icon">✨</span> Điểm nổi bật
                         </h4>
                         <ul class="pd-desc__features">
-                            @foreach($product['features'] as $feat)
+                            @foreach(($product['features'] ?? []) as $feat)
                                 <li>
                                     <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="currentColor" opacity="0.15"/><path d="M6 10 l3 3 l5 -6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                     <span>{{ $feat }}</span>

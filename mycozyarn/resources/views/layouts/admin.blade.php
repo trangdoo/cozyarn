@@ -3,14 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @unless(app()->environment('local'))
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    @endunless
     <title>@yield('title', 'Quản trị — CozyYarn')</title>
-    @vite(['resources/css/home.css', 'resources/js/public.js'])
+    @if(!empty($site['favicon']))
+        <link rel="icon" href="{{ $site['favicon'] }}" type="image/x-icon">
+    @endif
+    @vite(['resources/css/home.css', 'resources/js/public.js', 'resources/js/agent.js'])
     {{-- Skin link được inject tự động bởi App\Http\Middleware\ApplyTheme. --}}
     @stack('head')
 </head>
 <body class="admin-body">
-    <div class="admin-shell">
+    <div class="admin-shell" data-admin-poll data-admin-poll-url="{{ route('admin.poll') }}">
         @include('admin.partials.sidebar')
         <div class="admin-overlay" data-admin-menu-overlay></div>
 
@@ -31,6 +36,13 @@
             </main>
         </div>
     </div>
+
+    @if(config('agent.enabled', true))
+        @include('partials.agent-widget', [
+            'agentStreamUrl' => '/admin/agent/chat/stream',
+            'agentMode' => 'admin',
+        ])
+    @endif
 
     <script>
     (() => {

@@ -1,43 +1,48 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
-    plugins: [
-        laravel({
-            // Mọi file đang được @vite() tham chiếu trong resources/views/ phải có ở đây
-            // — nếu không, production build sẽ thiếu file → manifest.json không có entry
-            // → @vite() throw "Unable to locate file in Vite manifest".
-            input: [
-                // Default Laravel template (giữ phòng các view ẩn còn dùng)
-                'resources/css/app.css',
-                'resources/js/app.js',
-                // Auth pages (login/register/forgot/reset)
-                'resources/css/auth.css',
-                'resources/js/auth-validate.js',
-                // Public site (home/shop/product/blog/checkout/cart)
-                'resources/css/home.css',
-                'resources/css/about.css',
-                'resources/js/home.js',
-                'resources/js/public.js',
-            ],
-            refresh: true,
-        }),
-        tailwindcss(),
-    ],
-    server: {
-        // Bind 0.0.0.0 để cloudflared (hoặc bất kỳ tunnel/reverse-proxy nào) reach được Vite.
-        // Localhost-only sẽ làm Vite vô hình với client truy cập qua tunnel.
-        host: '0.0.0.0',
-        // HMR (hot reload) chỉ cấu hình khi đi qua tunnel — set VITE_HMR_HOST trong .env.
-        // Bỏ trống → HMR chạy local kiểu mặc định.
-        hmr: process.env.VITE_HMR_HOST ? {
-            host: process.env.VITE_HMR_HOST,
-            clientPort: 443,
-            protocol: 'wss',
-        } : undefined,
-        watch: {
-            ignored: ['**/storage/framework/views/**'],
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), '');
+    const hmrHost = env.VITE_HMR_HOST || '';
+    const isTunnel = Boolean(hmrHost);
+
+    // URL trình duyệt dùng để tải asset — KHÔNG dùng 0.0.0.0 (browser không resolve được).
+    const devOrigin = env.VITE_DEV_SERVER_URL
+        || (isTunnel ? `https://${hmrHost}` : 'http://127.0.0.1:5173');
+
+    return {
+        plugins: [
+            laravel({
+                input: [
+                    'resources/css/app.css',
+                    'resources/js/app.js',
+                    'resources/css/auth.css',
+                    'resources/js/auth-validate.js',
+                    'resources/css/home.css',
+                    'resources/css/about.css',
+                    'resources/js/home.js',
+                    'resources/js/public.js',
+                    'resources/js/agent.js',
+                ],
+                refresh: true,
+            }),
+            tailwindcss(),
+        ],
+        server: {
+            // Chỉ bind 0.0.0.0 khi chạy qua tunnel (cloudflared); local dev dùng 127.0.0.1.
+            host: isTunnel ? '0.0.0.0' : '127.0.0.1',
+            port: 5173,
+            strictPort: true,
+            // Ghi vào public/hot — Laravel @vite() đọc URL này thay vì http://0.0.0.0:5173.
+            origin: devOrigin,
+            cors: true,
+            hmr: isTunnel
+                ? { host: hmrHost, clientPort: 443, protocol: 'wss' }
+                : { host: '127.0.0.1', port: 5173 },
+            watch: {
+                ignored: ['**/storage/framework/views/**'],
+            },
         },
-    },
+    };
 });

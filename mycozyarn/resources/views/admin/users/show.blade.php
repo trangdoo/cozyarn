@@ -202,9 +202,7 @@
                 <tbody>
                     @foreach($orders as $o)
                         @php
-                            $stage = \in_array($o['status'] ?? '', ['cancelled', 'returned', 'return_requested', 'received'], true)
-                                ? $o['status']
-                                : OrderTimeline::currentKey($o);
+                            $stage = \App\Support\OrderStatus::stageOf($o);
                             [$text, $bg, $color] = $statusMap[$stage] ?? $statusMap['pending'];
                         @endphp
                         <tr>

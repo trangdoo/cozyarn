@@ -4,15 +4,18 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Support\ClientPasswordNormalizer;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 class AuthService
 {
     private const RESET_EXPIRE_MINUTES = 15;
-    private const MAX_RESET_ATTEMPTS = 5;
+    private const MAX_RESET_PER_EMAIL = 5;
+    private const MAX_RESET_PER_IP = 15;
+    private const RESET_DECAY_SECONDS = 3600;
 
     public function issuePasswordResetToken(User $user): string
     {
@@ -26,23 +29,24 @@ class AuthService
             ],
         );
 
-        // Demo: token trả về để hiển thị trên UI (production sẽ gửi email).
         session(['password_reset_plain_token' => $token]);
 
         return $token;
     }
 
-    public function canRequestReset(string $email): bool
+    public function canRequestReset(string $email, ?string $ip = null): bool
     {
-        $key = 'password_reset:' . sha1(strtolower($email));
-        $attempts = (int) session($key, 0);
-        return $attempts < self::MAX_RESET_ATTEMPTS;
+        $ip = $ip ?: '0.0.0.0';
+
+        return !RateLimiter::tooManyAttempts($this->emailKey($email), self::MAX_RESET_PER_EMAIL)
+            && !RateLimiter::tooManyAttempts($this->ipKey($ip), self::MAX_RESET_PER_IP);
     }
 
-    public function recordResetAttempt(string $email): void
+    public function recordResetAttempt(string $email, ?string $ip = null): void
     {
-        $key = 'password_reset:' . sha1(strtolower($email));
-        session([$key => (int) session($key, 0) + 1]);
+        $ip = $ip ?: '0.0.0.0';
+        RateLimiter::hit($this->emailKey($email), self::RESET_DECAY_SECONDS);
+        RateLimiter::hit($this->ipKey($ip), self::RESET_DECAY_SECONDS);
     }
 
     public function resetSessionIsValid(?string $email): bool
@@ -90,5 +94,15 @@ class AuthService
     public function normalizePassword(string $raw): string
     {
         return ClientPasswordNormalizer::normalize($raw);
+    }
+
+    private function emailKey(string $email): string
+    {
+        return 'password-reset:email:' . sha1(strtolower(trim($email)));
+    }
+
+    private function ipKey(string $ip): string
+    {
+        return 'password-reset:ip:' . $ip;
     }
 }

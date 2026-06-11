@@ -15,15 +15,26 @@ html {
 }
 
 body {
-    filter: hue-rotate(135deg) saturate(.85);
     background: #f4faf6 !important;
 }
 
+/*
+ * Filter trên .home-page / .admin-shell — KHÔNG đặt trên body.
+ * filter trên body phá position:fixed (robot AI, back-to-top, modal chat).
+ */
+.home-page,
+.admin-shell {
+    filter: hue-rotate(135deg) saturate(.85);
+}
+
 /* Trả màu gốc cho ảnh / video / picture / svg gắn data-no-filter */
-body img,
-body video,
-body picture,
-body [data-no-filter] {
+.home-page img,
+.home-page video,
+.home-page picture,
+.admin-shell img,
+.admin-shell video,
+.admin-shell picture,
+[data-no-filter] {
     filter: hue-rotate(-135deg) saturate(1.176);
 }
 

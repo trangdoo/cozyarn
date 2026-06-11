@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Order;
+use App\Services\OrderDeletionService;
 use App\Support\AdminInbox;
 use App\Models\Review;
+use App\Support\Notifications;
+use App\Support\OrderStatus;
 use App\Support\OrderStore;
 use App\Support\ReviewStore;
 use App\Support\OrderTimeline;
@@ -13,13 +16,12 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Response;
 
-/**
- * Admin orders — full management.
- * Session-based demo; khi migrate DB thay allOrders()/saveOrder() bằng Eloquent.
- */
+/** Admin orders — DB-first qua OrderStore. */
 class OrderController extends Controller
 {
     private const PAGE_SIZE = 15;
+
+    public function __construct(private readonly OrderDeletionService $deletion) {}
 
     /* ═══════════════════════ list + stats ═══════════════════════ */
 
@@ -42,7 +44,11 @@ class OrderController extends Controller
                 if (!str_contains($hay, mb_strtolower($q))) return false;
             }
             if ($status !== 'all') {
-                if ($this->stageOf($o) !== $status) return false;
+                if ($status === 'in_progress') {
+                    if (!OrderStatus::isInProgress($o)) return false;
+                } elseif ($this->stageOf($o) !== $status) {
+                    return false;
+                }
             }
             if ($from && ($o['created_at'] ?? '') < $from) return false;
             if ($to   && ($o['created_at'] ?? '') > $to . ' 23:59:59') return false;
@@ -156,11 +162,43 @@ class OrderController extends Controller
         return $this->transition($id, 'delivered', allowedFrom: ['shipping'], label: 'Đã xác nhận giao thành công.');
     }
 
+    /** Admin xác nhận hoàn tất — đơn được ghi vào doanh số chính thức. */
+    public function complete(string $id)
+    {
+        $by = auth()->user()->name ?? 'Admin';
+        $ok = OrderStore::transition($id, OrderStatus::COMPLETED, ['delivered'], $by, 'Admin xác nhận hoàn tất đơn hàng');
+        if (!$ok) {
+            return back()->with('cart_flash', 'Chỉ có thể hoàn tất khi đơn đã giao thành công.');
+        }
+
+        $order = OrderStore::find($id);
+        if ($order && !empty($order['user_id'])) {
+            Notifications::push([
+                'id'      => "ORDER-{$id}-completed",
+                'user_id' => $order['user_id'],
+                'type'    => 'order',
+                'title'   => "Đơn #{$id} đã hoàn tất",
+                'content' => 'Shop đã xác nhận hoàn tất đơn hàng. Cảm ơn bạn đã mua sắm tại CozyYarn!',
+                'link'    => "/don-hang/{$id}",
+                'icon'    => 'order-received',
+                'meta'    => ['order_id' => $id],
+            ]);
+        }
+
+        return back()->with('cart_flash', 'Đã xác nhận hoàn tất đơn — ghi vào doanh số.');
+    }
+
     public function approveCancel(string $id)
     {
+        $order = OrderStore::find($id);
         $by = auth()->user()->name ?? 'Admin';
         $ok = OrderStore::transition($id, 'cancelled',
             ['pending', 'placed', 'confirmed'], $by, 'Admin duyệt huỷ đơn');
+
+        if ($ok && $order) {
+            app(\App\Services\InventoryService::class)->restoreForOrderItems($order['items'] ?? []);
+        }
+
         return back()->with('cart_flash', $ok
             ? 'Đã duyệt huỷ đơn.'
             : 'Đơn đã giao cho vận chuyển, không thể duyệt huỷ.');
@@ -184,7 +222,7 @@ class OrderController extends Controller
         $ok = OrderStore::transition($id, 'delivered', ['return_requested'], $by, $note);
 
         if ($ok && $reason !== '') {
-            Order::where('id', (int) $id)->update(['return_reason' => $reason]);
+            Order::where('id', (int) $id)->update(['return_rejection_reason' => $reason]);
         }
         return back()->with('cart_flash', $ok
             ? 'Đã từ chối yêu cầu trả hàng.'
@@ -198,15 +236,34 @@ class OrderController extends Controller
             'note'   => 'nullable|string|max:300',
         ]);
 
-        $order = Order::find((int) $id);
+        $order = OrderStore::find($id);
         abort_unless($order, 404);
 
-        $by   = auth()->user()->name ?? 'Admin';
-        $from = (string) $order->status;
-        OrderStore::pushHistory($id, $from, $data['status'], $by, $data['note'] ?? 'Admin cập nhật thủ công');
-        $order->update(['status' => $data['status']]);
+        $allowedMap = [
+            'pending'          => ['placed'],
+            'confirmed'        => ['pending', 'placed'],
+            'shipping'         => ['confirmed'],
+            'delivered'        => ['shipping'],
+            'received'         => ['delivered'],
+            'cancelled'        => ['pending', 'placed', 'confirmed'],
+            'return_requested' => ['delivered'],
+            'returned'         => ['return_requested'],
+        ];
 
-        return back()->with('cart_flash', 'Đã cập nhật trạng thái.');
+        $to   = $data['status'];
+        $from = $allowedMap[$to] ?? [];
+        $by   = auth()->user()->name ?? 'Admin';
+        $note = $data['note'] ?? 'Admin cập nhật thủ công';
+
+        $ok = OrderStore::transition($id, $to, $from, $by, $note);
+
+        if ($ok && $to === 'cancelled') {
+            app(\App\Services\InventoryService::class)->restoreForOrderItems($order['items'] ?? []);
+        }
+
+        return back()->with('cart_flash', $ok
+            ? 'Đã cập nhật trạng thái.'
+            : 'Không thể chuyển trạng thái từ trạng thái hiện tại.');
     }
 
     /* ═══════════════════════ bulk + delete ═══════════════════════ */
@@ -227,15 +284,25 @@ class OrderController extends Controller
     public function bulkDelete(Request $request)
     {
         $data = $request->validate(['ids' => 'required|array|min:1', 'ids.*' => 'string']);
-        $intIds = array_map('intval', $data['ids']);
-        $n = Order::whereIn('id', $intIds)->delete();
-        return back()->with('cart_flash', "Đã xoá {$n} đơn.");
+        $result = $this->deletion->deleteMany(array_map('intval', $data['ids']));
+
+        $msg = "Đã xoá {$result['deleted']} đơn.";
+        if ($result['skipped'] > 0) {
+            $msg .= " Bỏ qua {$result['skipped']} đơn (đã thanh toán / đang giao / không hợp lệ).";
+        }
+
+        return back()->with('cart_flash', $msg);
     }
 
     public function destroy(string $id)
     {
-        Order::where('id', (int) $id)->delete();
-        return redirect()->route('admin.orders.index')->with('cart_flash', 'Đã xoá đơn.');
+        try {
+            $this->deletion->deleteOne((int) $id);
+        } catch (\RuntimeException $e) {
+            return back()->with('cart_flash', $e->getMessage());
+        }
+
+        return redirect()->route('admin.orders.index')->with('cart_flash', 'Đã xoá đơn và hoàn kho (nếu có).');
     }
 
     /* ═══════════════════════ export ═══════════════════════ */
@@ -252,18 +319,21 @@ class OrderController extends Controller
         }
 
         $rows = array_map(fn($o) => [
-            'id'         => $o['id'] ?? '',
-            'created_at' => $o['created_at'] ?? '',
-            'customer'   => $o['name'] ?? '',
-            'phone'      => $o['phone'] ?? '',
-            'email'      => $o['email'] ?? '',
-            'address'    => trim(($o['address'] ?? '') . ', ' . ($o['district'] ?? '') . ', ' . ($o['province'] ?? ''), ', '),
-            'items_count'=> \count($o['items'] ?? []),
-            'subtotal'   => (int) ($o['subtotal'] ?? 0),
-            'shipping'   => (int) ($o['shippingFee'] ?? 0),
-            'total'      => (int) ($o['total'] ?? 0),
-            'payment'    => strtoupper($o['payment'] ?? ''),
-            'status'     => $this->stageOf($o),
+            'id'              => $o['id'] ?? '',
+            'created_at'      => $o['created_at'] ?? '',
+            'customer'        => $o['name'] ?? '',
+            'phone'           => $o['phone'] ?? '',
+            'email'           => $o['email'] ?? '',
+            'address'         => trim(($o['address'] ?? '') . ', ' . ($o['district'] ?? '') . ', ' . ($o['province'] ?? ''), ', '),
+            'items_count'     => \count($o['items'] ?? []),
+            'subtotal'        => (int) ($o['subtotal'] ?? 0),
+            'shipping'        => (int) ($o['shippingFee'] ?? 0),
+            'discount'        => (int) ($o['discount'] ?? 0),
+            'discount_code'   => $o['discount_code'] ?? '',
+            'total'           => (int) ($o['total'] ?? 0),
+            'payment'         => strtoupper($o['payment'] ?? ''),
+            'payment_status'  => $o['payment_status'] ?? 'pending',
+            'status'          => $this->stageOf($o),
         ], $all);
 
         $filename = 'orders-' . now()->format('Ymd-His');
@@ -281,7 +351,8 @@ class OrderController extends Controller
 
         $cols = array_keys($rows[0] ?? [
             'id'=>'','created_at'=>'','customer'=>'','phone'=>'','email'=>'','address'=>'',
-            'items_count'=>'','subtotal'=>'','shipping'=>'','total'=>'','payment'=>'','status'=>'',
+            'items_count'=>'','subtotal'=>'','shipping'=>'','discount'=>'','discount_code'=>'',
+            'total'=>'','payment'=>'','payment_status'=>'','status'=>'',
         ]);
 
         return Response::streamDownload(function () use ($rows, $cols) {
@@ -322,9 +393,7 @@ class OrderController extends Controller
 
     private function stageOf(array $order): string
     {
-        $raw = $order['status'] ?? '';
-        if (\in_array($raw, ['cancelled', 'returned', 'return_requested', 'received'], true)) return $raw;
-        return OrderTimeline::currentKey($order);
+        return OrderStatus::stageOf($order);
     }
 
     private function transition(string $id, string $to, array $allowedFrom, string $label)
@@ -339,37 +408,48 @@ class OrderController extends Controller
     private function computeStats(array $orders): array
     {
         $now = now();
-        $today     = $now->copy()->startOfDay()->toDateTimeString();
-        $thisMonth = $now->copy()->startOfMonth()->toDateTimeString();
+        $todayStart = $now->copy()->startOfDay()->toDateTimeString();
+        $monthStart = $now->copy()->startOfMonth()->toDateTimeString();
 
-        $all        = \count($orders);
-        $pending    = 0;
-        $shipping   = 0;
-        $delivered  = 0;
-        $cancelled  = 0;
-        $returnReq  = 0;
-        $revenueToday = 0;
-        $revenueMonth = 0;
-        $revenueAll   = 0;
+        $all               = \count($orders);
+        $pending           = 0;
+        $shipping          = 0;
+        $completed         = 0;
+        $inProgressCount   = 0;
+        $cancelled         = 0;
+        $returnReq         = 0;
+        $revenueToday      = 0;
+        $revenueMonth      = 0;
+        $revenueAll        = 0;
+        $inProgressRevenue = 0;
 
         foreach ($orders as $o) {
             $stage = $this->stageOf($o);
+            $total = (int) ($o['total'] ?? 0);
+
             if (\in_array($stage, ['pending', 'placed'], true)) $pending++;
-            if ($stage === 'shipping')        $shipping++;
-            if (\in_array($stage, ['delivered', 'received'], true)) $delivered++;
-            if ($stage === 'cancelled')       $cancelled++;
+            if ($stage === 'shipping') $shipping++;
+            if ($stage === OrderStatus::COMPLETED) $completed++;
+            if ($stage === 'cancelled') $cancelled++;
             if ($stage === 'return_requested') $returnReq++;
 
-            // Revenue — không tính đơn huỷ / đã trả
-            if (!\in_array($stage, ['cancelled', 'returned'], true)) {
-                $total = (int) ($o['total'] ?? 0);
+            if (OrderStatus::isInProgress($o)) {
+                $inProgressCount++;
+                $inProgressRevenue += $total;
+            }
+
+            if (OrderStatus::countsForSales($o)) {
+                $salesAt = OrderStatus::salesDate($o) ?? '';
                 $revenueAll += $total;
-                if (($o['created_at'] ?? '') >= $today)     $revenueToday += $total;
-                if (($o['created_at'] ?? '') >= $thisMonth) $revenueMonth += $total;
+                if ($salesAt >= $todayStart) $revenueToday += $total;
+                if ($salesAt >= $monthStart) $revenueMonth += $total;
             }
         }
 
-        return compact('all', 'pending', 'shipping', 'delivered', 'cancelled', 'returnReq',
-                       'revenueToday', 'revenueMonth', 'revenueAll');
+        return compact(
+            'all', 'pending', 'shipping', 'completed', 'inProgressCount',
+            'cancelled', 'returnReq',
+            'revenueToday', 'revenueMonth', 'revenueAll', 'inProgressRevenue',
+        );
     }
 }

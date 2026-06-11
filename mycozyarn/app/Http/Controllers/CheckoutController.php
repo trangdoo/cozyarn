@@ -9,6 +9,7 @@ use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Support\Cart;
 use App\Support\OrderStore;
+use App\Support\SettingsStore;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -54,6 +55,30 @@ class CheckoutController
             'shippingFee' => $shippingFee,
             'total'       => $total,
             'user'        => auth()->user(),
+        ]);
+    }
+
+    public function preview(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $code = trim((string) ($request->input('discount_code') ?? $request->json('discount_code', '')));
+
+        try {
+            $result = $this->checkout->previewTotals((int) auth()->id(), $code);
+        } catch (RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'ok'          => true,
+            'subtotal'    => $result['subtotal'],
+            'shippingFee' => $result['shippingFee'],
+            'discount'    => $result['discount'],
+            'total'       => $result['total'],
+            'code'        => $result['code'],
+            'subtotal_fmt' => money($result['subtotal']),
+            'shipping_fmt' => money($result['shippingFee']),
+            'discount_fmt' => money($result['discount']),
+            'total_fmt'    => money($result['total']),
         ]);
     }
 
@@ -160,7 +185,7 @@ class CheckoutController
 
     private function buildBankPayload(array $order): ?array
     {
-        $cfg = config('services.sepay.bank', []);
+        $cfg = SettingsStore::paymentConfig()['bank'] ?? [];
         if (empty($cfg['account_number']) || empty($cfg['bank'])) {
             return null;
         }
@@ -187,7 +212,7 @@ class CheckoutController
 
     private function buildMomoPayload(array $order): ?array
     {
-        $cfg = config('services.sepay.momo', []);
+        $cfg = SettingsStore::paymentConfig()['momo'] ?? [];
         if (empty($cfg['phone'])) {
             return null;
         }

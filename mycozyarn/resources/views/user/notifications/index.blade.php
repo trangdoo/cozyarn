@@ -26,7 +26,7 @@
             <div>
                 <span class="section-chip">Thông báo</span>
                 <h1 class="notif-page__title">Thông báo của tôi</h1>
-                <p class="notif-page__sub">
+                <p class="notif-page__sub" data-notif-sub>
                     @if($unreadCount > 0)
                         Bạn có <strong>{{ $unreadCount }}</strong> thông báo chưa đọc.
                     @else
@@ -73,13 +73,13 @@
                 <a href="/shop" class="cart-btn cart-btn--primary">Khám phá shop</a>
             </div>
         @else
-            <div class="notif-list">
+            <div class="notif-list" data-notif-list>
                 @foreach($notifications as $n)
                     @php
                         $icon = $getIcon($n['icon'] ?? 'info');
                         $href = route('user.notifications.open', ['id' => $n['id']]);
                     @endphp
-                    <a href="{{ $href }}" class="notif-item @if(empty($n['is_read'])) is-unread @endif">
+                    <a href="{{ $href }}" class="notif-item @if(empty($n['is_read'])) is-unread @endif" data-notif-id="{{ $n['id'] }}">
                         <div class="notif-item__icon" style="background:{{ $icon['bg'] }};color:{{ $icon['fg'] }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                 {!! $icon['svg'] !!}
@@ -105,6 +105,8 @@
                         </div>
                         @if(empty($n['is_read']))
                             <span class="notif-item__dot" aria-label="Chưa đọc"></span>
+                        @else
+                            <span class="notif-item__dot" aria-label="Chưa đọc" hidden></span>
                         @endif
                     </a>
                 @endforeach

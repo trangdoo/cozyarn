@@ -54,8 +54,7 @@ class OrderStore
      */
     public static function create(int $userId, array $data, array $items, array $totals): Order
     {
-        return DB::transaction(function () use ($userId, $data, $items, $totals) {
-            $order = Order::create([
+        $order = Order::create([
                 'user_id'          => $userId,
                 'customer_name'    => $data['name']     ?? null,
                 'customer_phone'   => $data['phone']    ?? null,
@@ -73,10 +72,10 @@ class OrderStore
                 'status'           => 'pending',
                 'note'              => $data['note'] ?? null,
                 'status_history'   => [],
-            ]);
+        ]);
 
-            foreach ($items as $key => $it) {
-                OrderItem::create([
+        foreach ($items as $key => $it) {
+            OrderItem::create([
                     'order_id'      => $order->id,
                     'product_id'    => $it['product_id'] ?? null,
                     'category_slug' => $it['category'] ?? null,
@@ -88,11 +87,10 @@ class OrderStore
                     'item_key'      => $it['key']      ?? (string) $key,
                     'quantity'      => (int) ($it['qty'] ?? 1),
                     'price'         => (int) ($it['price'] ?? 0),
-                ]);
-            }
+            ]);
+        }
 
-            return $order->load('items');
-        });
+        return $order->load('items');
     }
 
     /** Push 1 dòng history vào status_history. */
@@ -163,9 +161,6 @@ class OrderStore
                 'paid_at'        => now(),
             ]);
 
-        if ($affected > 0) {
-            self::pushHistory($orderId, 'pending', 'paid', $by, 'Đã nhận thanh toán');
-        }
         return $affected > 0;
     }
 
@@ -192,9 +187,21 @@ class OrderStore
 
         $fmt = fn ($v) => $v instanceof Carbon ? $v->toDateTimeString() : ($v ?? null);
 
+        $evidence = $order->return_evidence ?? [];
+        $returnImages = $evidence['images'] ?? ($evidence['return_images'] ?? []);
+        $returnVideo  = $evidence['video'] ?? ($evidence['return_video'] ?? null);
+
+        $email = null;
+        if ($order->relationLoaded('user') && $order->user) {
+            $email = $order->user->email;
+        } elseif ($order->user_id) {
+            $email = \App\Models\User::where('id', $order->user_id)->value('email');
+        }
+
         return [
             'id'             => (string) $order->id,
             'user_id'        => $order->user_id,
+            'email'          => $email,
             'items'          => $items,
             'subtotal'       => (int) $order->subtotal,
             'shippingFee'    => (int) $order->shipping_fee,
@@ -216,10 +223,15 @@ class OrderStore
             'confirmed_at'   => $fmt($order->confirmed_at),
             'shipped_at'     => $fmt($order->shipped_at),
             'delivered_at'   => $fmt($order->delivered_at),
+            'received_at'    => $fmt($order->received_at),
             'cancelled_at'   => $fmt($order->cancelled_at),
             'return_requested_at' => $fmt($order->return_requested_at),
-            'return_reason'  => $order->return_reason,
-            'refunded_at'    => $fmt($order->refunded_at),
+            'return_reason'           => $order->return_reason,
+            'return_rejection_reason' => $order->return_rejection_reason,
+            'return_images'           => is_array($returnImages) ? $returnImages : [],
+            'return_video'            => $returnVideo,
+            'cancel_reason'           => $order->cancel_reason,
+            'refunded_at'             => $fmt($order->refunded_at),
         ];
     }
 }

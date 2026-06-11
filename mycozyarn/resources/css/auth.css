@@ -269,6 +269,50 @@
 }
 .auth-field .auth-field__icon svg { width: 14px; height: 14px; }
 
+/* Password show/hide toggle */
+.auth-field--password input,
+.co-field--password input {
+    padding-right: 42px;
+}
+.auth-field__toggle,
+.co-field__pw-toggle {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--rose-600, #c06088);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    transition: color 0.2s ease, background 0.2s ease;
+}
+.auth-field__toggle:hover,
+.co-field__pw-toggle:hover {
+    color: var(--rose-800, #9a4568);
+    background: rgba(245, 200, 220, 0.35);
+}
+.auth-field__toggle svg,
+.co-field__pw-toggle svg {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+.auth-field__toggle .icon-eye-off,
+.co-field__pw-toggle .icon-eye-off { display: none; }
+.auth-field__toggle.is-visible .icon-eye,
+.co-field__pw-toggle.is-visible .icon-eye { display: none; }
+.auth-field__toggle.is-visible .icon-eye-off,
+.co-field__pw-toggle.is-visible .icon-eye-off { display: block; }
+
+.co-field--password { position: relative; }
+.co-field--password input { padding-right: 42px; }
+
 /* row between forgot link and submit */
 .auth-row {
     display: flex;

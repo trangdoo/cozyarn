@@ -7,6 +7,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PollController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\HomeController;
@@ -14,6 +15,9 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WebHookController;
+use App\Http\Controllers\SocialAuthController;
+use App\Http\Controllers\AgentController;
+use App\Http\Controllers\AgentInternalController;
 use App\Http\Controllers\Admin\DashboardController    as AdminDashboard;
 use App\Http\Controllers\Admin\UserController         as AdminUser;
 use App\Http\Controllers\Admin\ProductController      as AdminProduct;
@@ -24,12 +28,21 @@ use App\Http\Controllers\Admin\ChatController         as AdminChat;
 use App\Http\Controllers\Admin\NotificationController as AdminNotification;
 use App\Http\Controllers\Admin\PluginController        as AdminPlugin;
 use App\Http\Controllers\Admin\SkinController          as AdminSkin;
+use App\Http\Controllers\Admin\PollController          as AdminPoll;
+use App\Http\Controllers\Admin\AgentController         as AdminAgent;
+use App\Http\Controllers\Admin\CouponController        as AdminCoupon;
+use App\Http\Controllers\Admin\SettingsController      as AdminSettings;
 
 Route::get('login', [AuthController::class,'showLoginForm'])->name('login');
 Route::post('login', [AuthController::class,'login'])->middleware('throttle:10,1');
 Route::get('register', [AuthController::class,'showRegisterForm'])->name('register');
 Route::post('register', [AuthController::class,'register'])->middleware('throttle:5,1');
 Route::post('logout', [AuthController::class,'logout'])->name('logout');
+
+Route::get('auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])
+    ->where('provider', 'google|facebook')->name('auth.social.redirect');
+Route::get('auth/{provider}/callback', [SocialAuthController::class, 'callback'])
+    ->where('provider', 'google|facebook')->name('auth.social.callback');
 
 /* ═════════════════════════════════════ WEBHOOK ═════════════════════════════════════ */
 // SePay gọi từ ngoài — không có session/CSRF (đã exclude trong bootstrap/app.php)
@@ -55,6 +68,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/mua-ngay',                [CheckoutController::class, 'buyNow'])->name('checkout.buyNow');
     Route::get('/thanh-toan',               [CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/thanh-toan',              [CheckoutController::class, 'place'])->name('checkout.place');
+    Route::post('/thanh-toan/xem-truoc',    [CheckoutController::class, 'preview'])->name('checkout.preview');
     // Trang QR riêng cho đơn chuyển khoản — webhook SePay flip status=paid sẽ tự
     // redirect sang checkout.success ở lần poll kế tiếp.
     Route::get('/thanh-toan/quet-qr/{id}',  [CheckoutController::class, 'pay'])
@@ -90,12 +104,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/tin-nhan',            [ChatController::class, 'inbox'])->name('user.chat.inbox');
     Route::get('/tin-nhan/{threadId}', [ChatController::class, 'thread'])
         ->where('threadId', '[a-zA-Z0-9\-_]+')->name('user.chat.thread');
+    Route::get('/tin-nhan/{threadId}/poll', [PollController::class, 'chatThread'])
+        ->where('threadId', '[a-zA-Z0-9\-_]+')->name('user.chat.poll');
     Route::post('/tin-nhan/gui',       [ChatController::class, 'send'])->name('user.chat.send');
 
     Route::post('/blog/{slug}/tim',     [BlogController::class, 'toggleLike'])
         ->where('slug', '[a-z0-9\-]+')->name('blog.like');
     Route::get('/bai-viet-da-tim',      [BlogController::class, 'liked'])->name('blog.liked');
 
+    Route::get('/thong-bao/poll',           [PollController::class, 'notifications'])->name('user.notifications.poll');
     Route::get('/thong-bao',                [NotificationController::class, 'index'])->name('user.notifications.index');
     Route::get('/thong-bao/{id}',           [NotificationController::class, 'open'])
         ->where('id', '[a-zA-Z0-9\-_]+')->name('user.notifications.open');
@@ -105,6 +122,9 @@ Route::middleware('auth')->group(function () {
 /* ═════════════════════════════════════ ADMIN ═════════════════════════════════════ */
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboard::class, 'index'])->name('dashboard');
+    Route::get('poll', [AdminPoll::class, 'sidebar'])->name('poll');
+    Route::post('agent/chat', [AdminAgent::class, 'chat'])->middleware('throttle:30,1')->name('agent.chat');
+    Route::post('agent/chat/stream', [AdminAgent::class, 'chatStream'])->middleware('throttle:30,1')->name('agent.chat.stream');
 
     // Users
     Route::get('tai-khoan',                 [AdminUser::class, 'index'])->name('users.index');
@@ -130,6 +150,22 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('san-pham/{category}/{product}',          [AdminProduct::class, 'update'])->name('products.update');
     Route::delete('san-pham/{category}/{product}',         [AdminProduct::class, 'destroy'])->name('products.destroy');
     Route::post('san-pham/{category}/{product}/sao-chep',  [AdminProduct::class, 'duplicate'])->name('products.duplicate');
+
+    // Coupons
+    Route::get('ma-giam-gia',                      [AdminCoupon::class, 'index'])->name('coupons.index');
+    Route::get('ma-giam-gia/tao',                  [AdminCoupon::class, 'create'])->name('coupons.create');
+    Route::post('ma-giam-gia',                     [AdminCoupon::class, 'store'])->name('coupons.store');
+    Route::get('ma-giam-gia/{coupon}/sua',         [AdminCoupon::class, 'edit'])->name('coupons.edit');
+    Route::patch('ma-giam-gia/{coupon}',            [AdminCoupon::class, 'update'])->name('coupons.update');
+    Route::delete('ma-giam-gia/{coupon}',          [AdminCoupon::class, 'destroy'])->name('coupons.destroy');
+
+    // Settings (site, payment, locale)
+    Route::get('cau-hinh/trang-web',              [AdminSettings::class, 'site'])->name('settings.site');
+    Route::post('cau-hinh/trang-web',             [AdminSettings::class, 'updateSite'])->name('settings.site.update');
+    Route::get('cau-hinh/dang-nhap-social',       [AdminSettings::class, 'oauth'])->name('settings.oauth');
+    Route::post('cau-hinh/dang-nhap-social',      [AdminSettings::class, 'updateOauth'])->name('settings.oauth.update');
+    Route::get('cau-hinh/thanh-toan',              [AdminSettings::class, 'payment'])->name('settings.payment');
+    Route::post('cau-hinh/thanh-toan',             [AdminSettings::class, 'updatePayment'])->name('settings.payment.update');
 
     // Categories
     Route::get('danh-muc',                      [AdminCategory::class, 'index'])->name('categories.index');
@@ -162,6 +198,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('don-hang/{id}/xac-nhan',           [AdminOrder::class, 'confirm'])->name('orders.confirm');
     Route::post('don-hang/{id}/giao-hang',          [AdminOrder::class, 'ship'])->name('orders.ship');
     Route::post('don-hang/{id}/da-giao',            [AdminOrder::class, 'deliver'])->name('orders.deliver');
+    Route::post('don-hang/{id}/hoan-tat',           [AdminOrder::class, 'complete'])->name('orders.complete');
     Route::post('don-hang/{id}/duyet-huy',          [AdminOrder::class, 'approveCancel'])->name('orders.approveCancel');
     Route::post('don-hang/{id}/duyet-tra',          [AdminOrder::class, 'approveReturn'])->name('orders.approveReturn');
     Route::post('don-hang/{id}/tu-choi-tra',        [AdminOrder::class, 'rejectReturn'])->name('orders.rejectReturn');
@@ -171,6 +208,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Chat
     Route::get('tin-nhan',                      [AdminChat::class, 'index'])->name('chat.index');
     Route::get('tin-nhan/{threadId}',           [AdminChat::class, 'show'])->name('chat.show');
+    Route::get('tin-nhan/{threadId}/poll',      [AdminPoll::class, 'chatThread'])->name('chat.poll');
     Route::post('tin-nhan/{threadId}/tra-loi',  [AdminChat::class, 'reply'])->name('chat.reply');
     Route::post('tin-nhan/{threadId}/ghim',     [AdminChat::class, 'togglePin'])->name('chat.pin');
     Route::post('tin-nhan/{threadId}/tat-tb',   [AdminChat::class, 'toggleMute'])->name('chat.mute');
@@ -194,6 +232,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('thong-bao/{id}',          [AdminNotification::class, 'update'])->name('notifications.update');
     Route::delete('thong-bao/{id}',         [AdminNotification::class, 'destroy'])->name('notifications.destroy');
 });
+
+Route::post('/agent/internal/tools', [AgentInternalController::class, 'executeTool'])
+    ->middleware(['agent.secret', 'throttle:60,1'])
+    ->name('agent.internal.tools');
+
+Route::post('/agent/chat/stream', [AgentController::class, 'chatStream'])->middleware('throttle:30,1')->name('agent.chat.stream');
+
+Route::post('/agent/chat', [AgentController::class, 'chat'])->middleware('throttle:30,1')->name('agent.chat');
 
 Route::get('/', [HomeController::class, 'index']);
 Route::get('/about', [AboutController::class, 'index'])->name('about');

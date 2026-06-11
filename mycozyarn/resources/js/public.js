@@ -1,3 +1,5 @@
+import './poll.js';
+
 document.addEventListener('DOMContentLoaded', () => {
     // Back to top
     const btn = document.querySelector('[data-back-top]');

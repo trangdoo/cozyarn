@@ -3,13 +3,13 @@
 @section('title', 'Đơn ' . $order['id'] . ' — CozyYarn')
 
 @php
-    use App\Support\OrderTimeline;
+    use App\Support\OrderStatus;
     $statusMap = [
         'pending'          => ['Chờ xác nhận',            '#fff6cc', '#9a7a1f'],
         'placed'           => ['Đã đặt hàng',             '#fff6cc', '#9a7a1f'],
         'confirmed'        => ['Chờ lấy hàng',            '#e0f0ff', '#2c5580'],
         'shipping'         => ['Chờ giao hàng',           '#fde4ee', '#b55a82'],
-        'delivered'        => ['Giao thành công',         '#c3e8d5', '#3d7a52'],
+        'delivered'        => ['Đã giao — chờ hoàn tất',  '#c3e8d5', '#3d7a52'],
         'received'         => ['Hoàn tất',                '#d4efdb', '#2f6a42'],
         'cancelled'        => ['Đã huỷ',                  '#ffe0e0', '#a63652'],
         'return_requested' => ['Đang xử lý hoàn tiền',    '#fff0d9', '#b15e1f'],
@@ -20,10 +20,7 @@
         'bank' => 'Chuyển khoản ngân hàng',
         'momo' => 'Ví MoMo',
     ];
-    $rawStatus = $order['status'] ?? '';
-    $stageKey  = \in_array($rawStatus, ['cancelled', 'returned', 'return_requested', 'received'], true)
-        ? $rawStatus
-        : OrderTimeline::currentKey($order);
+    $stageKey  = OrderStatus::stageOf($order);
     [$statusText, $statusBg, $statusColor] = $statusMap[$stageKey] ?? $statusMap['pending'];
     $payText = $payMap[$order['payment']] ?? $order['payment'];
     $canCancel           ??= false;
@@ -289,6 +286,12 @@
                                 <strong>{{ number_format($order['shippingFee'], 0, ',', '.') }} ₫</strong>
                             @endif
                         </div>
+                        @if(($order['discount'] ?? 0) > 0)
+                        <div class="co-summary__row">
+                            <span>Giảm giá @if(!empty($order['discount_code']))({{ $order['discount_code'] }})@endif</span>
+                            <strong style="color:#3d7a52">-{{ money((int) $order['discount']) }}</strong>
+                        </div>
+                        @endif
                         <div class="co-summary__total">
                             <span>Tổng cộng</span>
                             <strong>{{ number_format($order['total'], 0, ',', '.') }} ₫</strong>

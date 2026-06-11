@@ -11,7 +11,7 @@
         'placed'  => ['Mới đặt', '#fff6cc', '#9a7a1f'],
         'confirmed' => ['Chờ lấy hàng', '#e0f0ff', '#2c5580'],
         'shipping' => ['Đang giao', '#fde4ee', '#b55a82'],
-        'delivered' => ['Đã giao', '#c3e8d5', '#3d7a52'],
+        'delivered' => ['Đã giao — chờ hoàn tất', '#c3e8d5', '#3d7a52'],
         'received' => ['Hoàn tất', '#d4efdb', '#2f6a42'],
         'cancelled' => ['Đã huỷ', '#ffe0e0', '#a63652'],
         'return_requested' => ['Yêu cầu trả', '#fff0d9', '#b15e1f'],
@@ -24,7 +24,7 @@
     <div class="admin-page__head">
         <div>
             <h1>Quản lý đơn hàng</h1>
-            <p>{{ $stats['all'] }} đơn · {{ $stats['pending'] }} chờ xử lý · {{ $stats['shipping'] }} đang giao</p>
+            <p>{{ $stats['all'] }} đơn · {{ $stats['inProgressCount'] }} đang xử lý · {{ $stats['completed'] }} hoàn tất</p>
         </div>
         <div class="admin-page__actions">
             <button type="button" class="admin-btn admin-btn--ghost" data-shortcuts-toggle title="Phím tắt (Alt+H)">⌨ Phím tắt</button>
@@ -41,16 +41,16 @@
         </div>
     </div>
 
-    {{-- Revenue stats --}}
+    {{-- Doanh số (đơn hoàn tất) + doanh thu đang xử lý --}}
     <div class="admin-stats">
         <div class="admin-stat">
             <div class="admin-stat__icon admin-stat__icon--orange">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M6 6h9a3 3 0 0 1 0 6h-6a3 3 0 0 0 0 6h9"/></svg>
             </div>
             <div class="admin-stat__body">
-                <small>Doanh thu hôm nay</small>
+                <small>Doanh số hôm nay</small>
                 <strong>{{ number_format($stats['revenueToday'], 0, ',', '.') }}₫</strong>
-                <span class="admin-stat__trend">từ đơn chưa huỷ</span>
+                <span class="admin-stat__trend">đơn admin đã hoàn tất</span>
             </div>
         </div>
         <div class="admin-stat">
@@ -58,7 +58,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h18v4H3zM5 7v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7"/></svg>
             </div>
             <div class="admin-stat__body">
-                <small>Doanh thu tháng này</small>
+                <small>Doanh số tháng này</small>
                 <strong>{{ number_format($stats['revenueMonth'], 0, ',', '.') }}₫</strong>
                 <span class="admin-stat__trend">{{ now()->format('m/Y') }}</span>
             </div>
@@ -68,25 +68,27 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 4 5-6"/></svg>
             </div>
             <div class="admin-stat__body">
-                <small>Tổng doanh thu</small>
+                <small>Tổng doanh số</small>
                 <strong>{{ number_format($stats['revenueAll'], 0, ',', '.') }}₫</strong>
-                <span class="admin-stat__trend">luỹ kế</span>
+                <span class="admin-stat__trend">đơn đã hoàn tất (luỹ kế)</span>
             </div>
         </div>
         <div class="admin-stat">
             <div class="admin-stat__icon admin-stat__icon--blue">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
             </div>
             <div class="admin-stat__body">
-                <small>Đã hoàn tất</small>
-                <strong>{{ $stats['delivered'] }}</strong>
-                <span class="admin-stat__trend">đơn giao thành công</span>
+                <small>Doanh thu đang xử lý</small>
+                <strong>{{ number_format($stats['inProgressRevenue'], 0, ',', '.') }}₫</strong>
+                <span class="admin-stat__trend">{{ $stats['inProgressCount'] }} đơn chưa hoàn tất</span>
             </div>
         </div>
     </div>
 
     <div class="admin-stats admin-stats--compact">
         <div class="admin-stat-sm"><small>Tổng đơn</small><strong>{{ $stats['all'] }}</strong></div>
+        <div class="admin-stat-sm"><small>Đang xử lý</small><strong style="color:#2c5580">{{ $stats['inProgressCount'] }}</strong></div>
+        <div class="admin-stat-sm"><small>Hoàn tất</small><strong style="color:#2f6a42">{{ $stats['completed'] }}</strong></div>
         <div class="admin-stat-sm"><small>Chờ xác nhận</small><strong style="color:#9a7a1f">{{ $stats['pending'] }}</strong></div>
         <div class="admin-stat-sm"><small>Đang giao</small><strong style="color:#b55a82">{{ $stats['shipping'] }}</strong></div>
         <div class="admin-stat-sm"><small>Đã huỷ</small><strong style="color:#a63652">{{ $stats['cancelled'] }}</strong></div>
@@ -97,6 +99,7 @@
         <input type="search" name="q" value="{{ $filter['q'] }}" placeholder="Tìm mã đơn, tên, SĐT, email..." data-search-input>
         <select name="status">
             <option value="all" @selected($filter['status'] === 'all')>Tất cả trạng thái</option>
+            <option value="in_progress" @selected($filter['status'] === 'in_progress')>Đang xử lý (chưa hoàn tất)</option>
             @foreach($statusMap as $k => $v)
                 <option value="{{ $k }}" @selected($filter['status'] === $k)>{{ $v[0] }}</option>
             @endforeach
@@ -141,9 +144,7 @@
             <tbody>
                 @forelse($orders as $o)
                     @php
-                        $stage = \in_array($o['status'] ?? '', ['cancelled', 'returned', 'return_requested', 'received'], true)
-                            ? $o['status']
-                            : OrderTimeline::currentKey($o);
+                        $stage = \App\Support\OrderStatus::stageOf($o);
                         [$text, $bg, $color] = $statusMap[$stage] ?? $statusMap['pending'];
                         $isPending = \in_array($stage, ['pending', 'placed'], true);
                     @endphp

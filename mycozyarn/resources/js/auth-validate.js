@@ -139,6 +139,48 @@ function validateForm(form) {
     return { allOk, firstInvalid };
 }
 
+/* ───────────────────────── Password visibility toggle ───────────────────────── */
+
+const EYE_SVG = `<svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/>
+    <circle cx="12" cy="12" r="3"/>
+</svg>
+<svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/>
+    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/>
+    <line x1="1" y1="1" x2="23" y2="23"/>
+</svg>`;
+
+function attachPasswordToggles(root = document) {
+    root.querySelectorAll('input[type="password"]').forEach((input) => {
+        if (input.dataset.pwToggle === '1') return;
+
+        const wrapper = input.closest('.auth-field, .co-field, .admin-form__field');
+        if (!wrapper) return;
+
+        input.dataset.pwToggle = '1';
+        wrapper.classList.add(wrapper.classList.contains('co-field') ? 'co-field--password' : 'auth-field--password');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = wrapper.classList.contains('co-field') ? 'co-field__pw-toggle' : 'auth-field__toggle';
+        btn.setAttribute('aria-label', 'Hiện mật khẩu');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.innerHTML = EYE_SVG;
+
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.classList.toggle('is-visible', show);
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+            input.focus();
+        });
+
+        wrapper.appendChild(btn);
+    });
+}
+
 /* ───────────────────────── Setup & wiring ───────────────────────── */
 
 function attachLiveValidation(form) {
@@ -189,6 +231,7 @@ function setupForm(form) {
     if (form.dataset.validateBound === '1') return;
     form.dataset.validateBound = '1';
 
+    attachPasswordToggles(form);
     attachLiveValidation(form);
 
     form.addEventListener('submit', async (e) => {
@@ -219,6 +262,7 @@ function setupForm(form) {
 }
 
 function init() {
+    attachPasswordToggles();
     document.querySelectorAll('form[data-validate]').forEach(setupForm);
 }
 
@@ -233,5 +277,6 @@ window.AuthValidate = {
     setupForm,
     validateForm,
     sha256Hex,
+    attachPasswordToggles,
     PATTERNS,
 };

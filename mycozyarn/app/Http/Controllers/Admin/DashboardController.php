@@ -6,8 +6,8 @@ use App\Models\Category;
 use App\Models\User;
 use App\Support\AdminInbox;
 use App\Support\ChatThreads;
+use App\Support\OrderStatus;
 use App\Support\OrderStore;
-use App\Support\OrderTimeline;
 use App\Support\ReviewStore;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -40,7 +40,7 @@ class DashboardController extends Controller
 
         // ═══════════ 2. KPI cho ngày được chọn + so với ngày trước ═══════════
         $dayBuckets = [
-            'current' => ['revenue' => 0, 'orders' => 0, 'items' => 0, 'pending' => 0, 'delivered' => 0, 'cancelled' => 0],
+            'current' => ['revenue' => 0, 'orders' => 0, 'items' => 0, 'pending' => 0, 'completed' => 0, 'cancelled' => 0, 'inProgressRevenue' => 0],
             'prev'    => ['revenue' => 0, 'orders' => 0, 'items' => 0],
         ];
         $todayStart = $selectedDay->copy()->startOfDay()->toDateTimeString();
@@ -57,14 +57,24 @@ class DashboardController extends Controller
             if ($ts >= $todayStart && $ts <= $todayEnd) {
                 $dayBuckets['current']['orders']++;
                 $dayBuckets['current']['items'] += $qty;
-                if (!\in_array($stage, ['cancelled', 'returned'], true)) $dayBuckets['current']['revenue'] += $total;
-                if (\in_array($stage, ['pending', 'placed'], true))      $dayBuckets['current']['pending']++;
-                if (\in_array($stage, ['delivered', 'received'], true))  $dayBuckets['current']['delivered']++;
-                if ($stage === 'cancelled')                              $dayBuckets['current']['cancelled']++;
-            } elseif ($ts >= $prevStart && $ts <= $prevEnd) {
-                $dayBuckets['prev']['orders']++;
-                $dayBuckets['prev']['items'] += $qty;
-                if (!\in_array($stage, ['cancelled', 'returned'], true)) $dayBuckets['prev']['revenue'] += $total;
+                if (\in_array($stage, ['pending', 'placed'], true)) $dayBuckets['current']['pending']++;
+                if ($stage === OrderStatus::COMPLETED) $dayBuckets['current']['completed']++;
+                if ($stage === 'cancelled') $dayBuckets['current']['cancelled']++;
+                if (OrderStatus::isInProgress($o)) {
+                    $dayBuckets['current']['inProgressRevenue'] += $total;
+                }
+            }
+
+            $salesAt = OrderStatus::salesDate($o);
+            if ($salesAt && OrderStatus::countsForSales($o)) {
+                if ($salesAt >= $todayStart && $salesAt <= $todayEnd) {
+                    $dayBuckets['current']['revenue'] += $total;
+                }
+                if ($salesAt >= $prevStart && $salesAt <= $prevEnd) {
+                    $dayBuckets['prev']['revenue'] += $total;
+                    $dayBuckets['prev']['orders']++;
+                    $dayBuckets['prev']['items'] += $qty;
+                }
             }
         }
 
@@ -72,11 +82,18 @@ class DashboardController extends Controller
         $prevUsers  = User::whereBetween('created_at', [$prevStart,  $prevEnd])->count();
 
         $trend = fn($cur, $prev) => $prev > 0 ? round(($cur - $prev) / $prev * 100) : ($cur > 0 ? 100 : null);
-        $aov = $dayBuckets['current']['orders'] > 0
-            ? round($dayBuckets['current']['revenue'] / $dayBuckets['current']['orders'])
+        $aov = $dayBuckets['current']['completed'] > 0
+            ? round($dayBuckets['current']['revenue'] / $dayBuckets['current']['completed'])
             : 0;
-        $prevAov = $dayBuckets['prev']['orders'] > 0
-            ? round($dayBuckets['prev']['revenue'] / $dayBuckets['prev']['orders'])
+        $prevCompleted = 0;
+        foreach ($orders as $o) {
+            $salesAt = OrderStatus::salesDate($o);
+            if ($salesAt && OrderStatus::countsForSales($o) && $salesAt >= $prevStart && $salesAt <= $prevEnd) {
+                $prevCompleted++;
+            }
+        }
+        $prevAov = $prevCompleted > 0
+            ? round($dayBuckets['prev']['revenue'] / $prevCompleted)
             : 0;
 
         // Sparkline 7 ngày kết thúc tại ngày được chọn
@@ -84,9 +101,10 @@ class DashboardController extends Controller
 
         // ═══════════ 3. Action queue — cần xử lý ═══════════
         $actionQueue = [
-            'pending'     => 0,   // đơn mới chờ xác nhận
-            'shipping'    => 0,   // đơn đã đóng gói chờ chuyển
-            'return_req'  => 0,   // yêu cầu trả hàng chờ duyệt
+            'pending'     => 0,
+            'shipping'    => 0,
+            'delivered'   => 0,
+            'return_req'  => 0,
             'review_noreply' => 0, // đánh giá chưa phản hồi
             'low_stock'   => 0,   // sản phẩm sắp hết hàng
         ];
@@ -94,6 +112,7 @@ class DashboardController extends Controller
             $s = $this->stageOf($o);
             if (\in_array($s, ['pending', 'placed'], true)) $actionQueue['pending']++;
             if ($s === 'confirmed')                         $actionQueue['shipping']++;
+            if ($s === 'delivered')                         $actionQueue['delivered']++;
             if ($s === 'return_requested')                  $actionQueue['return_req']++;
         }
         foreach (ReviewStore::allKeyed() as $r) {
@@ -140,7 +159,7 @@ class DashboardController extends Controller
         // ═══════════ 5. Sales by category ═══════════
         $categorySales = $categoryMap;
         foreach ($orders as $o) {
-            if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
+            if (!OrderStatus::countsForSales($o)) continue;
             foreach ($o['items'] ?? [] as $it) {
                 $cat = $it['category'] ?? null;
                 if (!$cat || !isset($categorySales[$cat])) continue;
@@ -159,7 +178,7 @@ class DashboardController extends Controller
         ];
         $totalPaidOrders = 0;
         foreach ($orders as $o) {
-            if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
+            if (!OrderStatus::countsForSales($o)) continue;
             $pm = $o['payment'] ?? 'cod';
             if (!isset($paymentStats[$pm])) continue;
             $paymentStats[$pm]['count']++;
@@ -170,7 +189,7 @@ class DashboardController extends Controller
         // ═══════════ 7. Top products (luỹ kế) ═══════════
         $productStats = [];
         foreach ($orders as $o) {
-            if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
+            if (!OrderStatus::countsForSales($o)) continue;
             foreach ($o['items'] ?? [] as $it) {
                 $key = $it['slug'] ?? $it['name'] ?? '';
                 if (!$key) continue;
@@ -229,7 +248,7 @@ class DashboardController extends Controller
         foreach ($orders as $o) {
             $uid = $o['user_id'] ?? null;
             if (!$uid) continue;
-            if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
+            if (!OrderStatus::countsForSales($o)) continue;
             $customerOrderCounts[$uid] = ($customerOrderCounts[$uid] ?? 0) + 1;
             $customerSpending[$uid]    = ($customerSpending[$uid] ?? 0) + (int) ($o['total'] ?? 0);
         }
@@ -319,7 +338,8 @@ class DashboardController extends Controller
                 'items'             => $dayBuckets['current']['items'],
                 'users'             => $todayUsers,
                 'pending'           => $dayBuckets['current']['pending'],
-                'delivered'         => $dayBuckets['current']['delivered'],
+                'completed'         => $dayBuckets['current']['completed'],
+                'inProgressRevenue' => $dayBuckets['current']['inProgressRevenue'],
                 'cancelled'         => $dayBuckets['current']['cancelled'],
                 'aov'               => $aov,
                 // Previous day values cho compare line
@@ -368,9 +388,7 @@ class DashboardController extends Controller
 
     private function stageOf(array $order): string
     {
-        $raw = $order['status'] ?? '';
-        if (\in_array($raw, ['cancelled', 'returned', 'return_requested', 'received'], true)) return $raw;
-        return OrderTimeline::currentKey($order);
+        return OrderStatus::stageOf($order);
     }
 
     private function buildSparkline(array $orders, int $days, ?Carbon $refDay = null): array
@@ -381,15 +399,22 @@ class DashboardController extends Controller
         $users     = array_fill(0, $days, 0);
 
         foreach ($orders as $o) {
+            if (!OrderStatus::countsForSales($o)) continue;
+            $ts = OrderStatus::salesDate($o);
+            if (!$ts) continue;
+            $d = Carbon::parse($ts)->startOfDay();
+            $diff = $today->diffInDays($d, false);
+            $idx = $days - 1 + (int) $diff;
+            if ($idx < 0 || $idx >= $days) continue;
+            $revenue[$idx] += (int) ($o['total'] ?? 0);
+        }
+        foreach ($orders as $o) {
             $ts = $o['created_at'] ?? '';
             if (!$ts) continue;
             $d = Carbon::parse($ts)->startOfDay();
             $diff = $today->diffInDays($d, false);
             $idx = $days - 1 + (int) $diff;
             if ($idx < 0 || $idx >= $days) continue;
-            if (!\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) {
-                $revenue[$idx] += (int) ($o['total'] ?? 0);
-            }
             $ordersArr[$idx]++;
         }
         $userCounts = User::whereBetween('created_at', [
@@ -467,9 +492,9 @@ class DashboardController extends Controller
     private function fillBuckets(array &$buckets, array $orders): void
     {
         foreach ($orders as $o) {
-            $ts = $o['created_at'] ?? '';
+            if (!OrderStatus::countsForSales($o)) continue;
+            $ts = OrderStatus::salesDate($o);
             if (!$ts) continue;
-            if (\in_array($this->stageOf($o), ['cancelled', 'returned'], true)) continue;
             $d = Carbon::parse($ts);
             $unit = reset($buckets)['_unit'] ?? 'day';
             $key = match ($unit) {

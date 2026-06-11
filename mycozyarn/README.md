@@ -20,6 +20,7 @@
 - Thêm vào giỏ, mua ngay, đặt hàng với 2 phương thức thanh toán: **COD** hoặc **Chuyển khoản (VietQR + SePay webhook tự xác nhận)**.
 - Quản lý đơn hàng cá nhân, xác nhận đã nhận, yêu cầu trả hàng, theo dõi lịch sử trạng thái.
 - Chat trực tiếp với admin (hộp thư hỗ trợ), nhận thông báo realtime, viết bài review sản phẩm.
+- **Trợ lý AI** (widget góc phải): tư vấn sản phẩm len, tra cứu đơn hàng (khi đăng nhập).
 
 Phía **admin** có dashboard quản lý người dùng / sản phẩm / danh mục / blog / đơn hàng / chat / thông báo, kèm 2 module nâng cao: **Skin** (đổi giao diện runtime) và **Plugin** (bật/tắt tính năng mở rộng).
 
@@ -71,6 +72,7 @@ Phía **admin** có dashboard quản lý người dùng / sản phẩm / danh m�
 - Thông báo: gửi broadcast.
 - **Skin** (`/admin/giao-dien`): đổi giao diện runtime giữa **Cozy / Mint / Night**.
 - **Plugin** (`/admin/plugin`): bật/tắt plugin mở rộng (WelcomeBanner, DiscountCode).
+- **AI Agent**: tra cứu đơn/khách, thêm/xóa sản phẩm qua chat (widget góc phải admin).
 
 ### Tính năng nâng cao
 - **Tích hợp SePay** — webhook tự động cập nhật trạng thái thanh toán khi khách chuyển khoản.
@@ -183,6 +185,12 @@ npm run build              # production
 
 # 7. Chạy server
 php artisan serve          # http://127.0.0.1:8000
+
+# 8. AI Agent (tuỳ chọn — widget chat góc phải màn hình)
+cd agent
+copy .env.example .env     # điền AZURE_API_KEY, AGENT_INTERNAL_SECRET (trùng Laravel)
+.\run.ps1                  # FastAPI http://127.0.0.1:8011
+php artisan agent:health   # kiểm tra kết nối
 ```
 
 ### Cài bằng Docker (khuyến nghị)
@@ -209,19 +217,28 @@ Chi tiết & xử lý lỗi: xem [SETUP.md](SETUP.md) và [DEPLOY.md](DEPLOY.md)
 |---|---|
 | `php artisan serve` | Chạy server Laravel ở `http://127.0.0.1:8000` |
 | `npm run dev` | Vite dev server + HMR (cần chạy song song với `serve`) |
-| `npm run build` | Build asset production (`public/build/`) |
+| `npm run build` | Build asset production (`public/build/`) — **bắt buộc** trước khi demo qua tunnel/domain |
 | `php artisan migrate --seed` | Tạo bảng + seed dữ liệu mẫu |
 | `php artisan migrate:fresh --seed` | Reset DB + seed lại từ đầu |
 | `php artisan test` | Chạy test (PHPUnit) — cần MySQL + DB `cozyarn_test` (xem `phpunit.xml`) |
 | `php artisan theme:refresh-cache` | Refresh cache khi thêm skin mới |
 | `docker compose up -d --build` | Khởi động full stack qua Docker |
 | `docker compose logs -f app` | Xem log container app |
+| `cd agent && .\run.ps1` | Chạy AI Agent FastAPI (port 8011) — cần khi `AGENT_DRIVER=fastapi` |
+| `php artisan agent:health` | Kiểm tra FastAPI agent có đang chạy không |
 
 **Script tổng hợp** (đã định nghĩa trong `composer.json`):
 ```bash
 composer setup       # composer install + .env + key + migrate + npm install + npm build
 composer dev         # chạy đồng thời server / queue / pail / vite (cần concurrently)
 ```
+
+**Demo qua tunnel / máy khác truy cập** (vd. `https://web.tuvandaihoc.com`):
+
+1. Chạy **`npm run build`** (tạo `public/build/` — CSS/JS phục vụ mọi client).
+2. **Không** chạy `npm run dev` khi có khách từ ngoài (file `public/hot` trỏ `127.0.0.1:5173` → máy khác lỗi `ERR_CONNECTION_REFUSED`).
+3. Chỉ cần `php artisan serve` (hoặc Nginx) + Cloudflare Tunnel trỏ vào port 8000.
+4. Đảm bảo `public/images/` có ảnh (đã commit `1.jpg`–`6.jpg` trong repo).
 
 ---
 
@@ -261,6 +278,7 @@ Sau khi `php artisan migrate --seed`, các tài khoản sau được tạo sẵn
 - ✓ **MoMo checkout** — trang QR (cấu hình `MOMO_PHONE` trong `.env`)
 - ✓ **Home** dùng `layouts/public` + featured/blog từ DB
 - ✓ **Admin dashboard** — orders, reviews, notifs, chat từ DB
+- ✓ **AI Agent** — widget chat user/admin; FastAPI + Azure DeepSeek; tool gọi Laravel/DB
 
 ### Đã hoàn thành (v1.0.0)
 - ✓ Hệ thống auth đầy đủ (đăng ký, đăng nhập, quên mật khẩu, hash SHA-256 + bcrypt)
@@ -290,6 +308,10 @@ Sau khi `php artisan migrate --seed`, các tài khoản sau được tạo sẵn
 
 ```
 mycozyarn/
+├── agent/                     # FastAPI AI agent (Python + Azure DeepSeek)
+│   ├── app/                   # main.py, azure_client, tool_caller
+│   ├── prompts/               # system-user.md, system-admin.md
+│   └── tools/manifest.json
 ├── app/
 │   ├── Http/Controllers/      # Controllers (public + Admin/)
 │   ├── Http/Middleware/       # ApplyTheme, RoleAdmin

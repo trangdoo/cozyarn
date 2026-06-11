@@ -36,9 +36,12 @@
             </a>
         @endif
 
-        <div class="chat-messages" id="chatMessages">
+        <div class="chat-messages" id="chatMessages"
+             data-poll-url="{{ route('user.chat.poll', ['threadId' => $threadId]) }}"
+             data-poll-mode="user"
+             data-last-id="{{ collect($thread['messages'])->max('id') ?? 0 }}">
             @forelse($thread['messages'] as $msg)
-                <div class="chat-msg chat-msg--{{ $msg['sender'] }}">
+                <div class="chat-msg chat-msg--{{ $msg['sender'] }}" data-msg-id="{{ $msg['id'] }}">
                     @if($msg['sender'] === 'shop')
                         <div class="chat-msg__avatar">C</div>
                     @endif

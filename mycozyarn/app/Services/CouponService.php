@@ -3,8 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
-use App\Models\Product;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class CouponService
 {
@@ -21,19 +20,45 @@ class CouponService
             return ['total' => $total, 'discount' => 0, 'code' => null];
         }
 
-        $before = $total;
-        if ($coupon->type === 'percent') {
-            $total -= (int) floor($total * $coupon->value / 100);
-        } else {
-            $total -= (int) $coupon->value;
-        }
-        $total = max(0, $total);
+        return $this->computeDiscount($coupon, $total);
+    }
 
-        return [
-            'total'    => $total,
-            'discount' => max(0, $before - $total),
-            'code'     => $coupon->code,
-        ];
+    /**
+     * Áp coupon hoặc throw — dùng khi user gửi mã cụ thể.
+     * @return array{total: int, discount: int, code: string}
+     */
+    public function applyOrFail(?string $code, int $subtotal, int $shippingFee, int $total): array
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return ['total' => $total, 'discount' => 0, 'code' => null];
+        }
+
+        $result = $this->apply($code, $subtotal, $shippingFee, $total);
+        if ($result['discount'] <= 0) {
+            throw new RuntimeException('Mã giảm giá không hợp lệ, đã hết hạn hoặc không đủ điều kiện áp dụng.');
+        }
+
+        return $result;
+    }
+
+    /** Lock row + increment — gọi trong checkout transaction. */
+    public function incrementUsageLocked(?string $code): void
+    {
+        if (!$code) {
+            return;
+        }
+
+        $coupon = Coupon::where('code', $code)->lockForUpdate()->first();
+        if (!$coupon) {
+            return;
+        }
+
+        if ($coupon->max_uses !== null && $coupon->used_count >= $coupon->max_uses) {
+            throw new RuntimeException('Mã giảm giá đã hết lượt sử dụng.');
+        }
+
+        $coupon->increment('used_count');
     }
 
     public function incrementUsage(?string $code): void
@@ -42,6 +67,14 @@ class CouponService
             return;
         }
         Coupon::where('code', $code)->increment('used_count');
+    }
+
+    public function decrementUsage(?string $code): void
+    {
+        if (!$code) {
+            return;
+        }
+        Coupon::where('code', $code)->where('used_count', '>', 0)->decrement('used_count');
     }
 
     /** @return list<array{code: string, label: string}> */
@@ -71,5 +104,23 @@ class CouponService
             return false;
         }
         return true;
+    }
+
+    /** @return array{total: int, discount: int, code: string} */
+    private function computeDiscount(Coupon $coupon, int $total): array
+    {
+        $before = $total;
+        if ($coupon->type === 'percent') {
+            $total -= (int) floor($total * $coupon->value / 100);
+        } else {
+            $total -= (int) $coupon->value;
+        }
+        $total = max(0, $total);
+
+        return [
+            'total'    => $total,
+            'discount' => max(0, $before - $total),
+            'code'     => $coupon->code,
+        ];
     }
 }

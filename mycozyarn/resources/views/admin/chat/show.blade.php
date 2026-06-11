@@ -20,11 +20,16 @@
             <header class="admin-chat__main-head">
                 <div class="admin-chat__main-head-info">
                     <strong>
-                        {{ $thread['title'] }}
+                        {{ $thread['user_name'] ?? 'Khách' }}
                         @if($isPinned)<span title="Đã ghim" style="font-size:14px">📌</span>@endif
                         @if($isMuted)<span title="Đã tắt thông báo" style="font-size:14px">🔕</span>@endif
                     </strong>
-                    <small>{{ $thread['subtitle'] ?? '' }}</small>
+                    <small>
+                        {{ $thread['topic'] ?? $thread['title'] }}
+                        @if(!empty($thread['user_email']))
+                            · {{ $thread['user_email'] }}
+                        @endif
+                    </small>
                 </div>
                 <div class="admin-chat__main-actions">
                     <button type="button" class="admin-icon-btn" onclick="location.reload()" title="Làm mới">
@@ -79,14 +84,18 @@
                 </a>
             @endif
 
-            <div class="admin-chat__messages" id="chatMessages">
+            <div class="admin-chat__messages" id="chatMessages"
+                 data-poll-url="{{ route('admin.chat.poll', ['threadId' => $threadId]) }}"
+                 data-poll-mode="admin"
+                 data-last-id="{{ collect($thread['messages'])->max('id') ?? 0 }}"
+                 data-last-read-by-user="{{ $lastReadByUser }}">
                 @forelse($thread['messages'] as $msg)
                     @php
                         $isShop = ($msg['sender'] ?? '') === 'shop';
                         // Read-by-user: tin shop gửi đã được user đọc (created_at ≤ last_read_by_user)
                         $seen = $isShop && ($msg['created_at'] ?? '') <= $lastReadByUser;
                     @endphp
-                    <div class="admin-chat-msg admin-chat-msg--{{ $msg['sender'] }}">
+                    <div class="admin-chat-msg admin-chat-msg--{{ $msg['sender'] }}" data-msg-id="{{ $msg['id'] }}" @if($isShop) data-created-at="{{ $msg['created_at'] }}" @endif>
                         <div class="admin-chat-msg__bubble">
                             @if(!empty($msg['image']))
                                 <a href="{{ $msg['image'] }}" target="_blank">
@@ -167,17 +176,6 @@
         r.readAsDataURL(f);
     });
     rmBtn?.addEventListener('click', () => { fileIn.value = ''; preview.hidden = true; pimg.src = ''; });
-
-    // Quasi-realtime: auto-refresh mỗi 20s khi user không gõ và không focus textarea
-    // Chỉ reload nếu: không có text trong textarea + tab đang focus
-    const textarea = form?.querySelector('textarea');
-    setInterval(() => {
-        if (document.hidden) return;
-        if (textarea && textarea.value.trim() !== '') return;
-        if (document.activeElement === textarea) return;
-        if (fileIn?.files?.length > 0) return;
-        location.reload();
-    }, 20000);
 })();
 </script>
 @endsection

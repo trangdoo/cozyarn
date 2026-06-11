@@ -15,9 +15,12 @@
             </div>
             <h1 class="success-hero__title">Đặt hàng thành công!</h1>
             <p class="success-hero__sub">
-                @if(($order['payment'] ?? '') === 'bank')
+                @if(in_array($order['payment'] ?? '', ['bank', 'momo'], true) && ($order['payment_status'] ?? 'pending') === 'paid')
                     Đã nhận được thanh toán. Cảm ơn bạn đã mua hàng tại CozyYarn 💕<br>
                     Shop sẽ liên hệ xác nhận đơn trong vòng 24 giờ.
+                @elseif(in_array($order['payment'] ?? '', ['bank', 'momo'], true))
+                    Đơn hàng đã được tạo — vui lòng hoàn tất thanh toán theo hướng dẫn.<br>
+                    Shop sẽ xác nhận đơn ngay khi nhận được tiền.
                 @else
                     Cảm ơn bạn đã mua hàng tại CozyYarn 💕<br>
                     Shop sẽ liên hệ xác nhận đơn trong vòng 24 giờ.

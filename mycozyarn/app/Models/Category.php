@@ -11,6 +11,7 @@ class Category extends Model
         'name',
         'slug',
         'description',
+        'tag',
         'image',
     ];
 

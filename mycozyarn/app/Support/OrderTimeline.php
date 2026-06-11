@@ -5,34 +5,27 @@ namespace App\Support;
 use Carbon\Carbon;
 
 /**
- * Tính stage hiện tại của đơn hàng dựa trên thời gian đã trôi qua kể từ khi đặt.
- * Chỉ dùng cho demo (session-based orders). Khi có bảng orders thật + admin panel
- * cập nhật trạng thái, thay bằng cách đọc field 'status' trực tiếp.
+ * Timeline đơn hàng — dựa trên status + timestamp thật trong DB (admin cập nhật thủ công).
  */
 class OrderTimeline
 {
-    /** 5 bước mặc định. Mỗi bước: key + nhãn + icon + threshold (phút kể từ created_at). */
     public const STEPS = [
-        ['key' => 'placed',    'label' => 'Đã đặt hàng',    'threshold' => 0],
-        ['key' => 'pending',   'label' => 'Chờ xác nhận',   'threshold' => 0],
-        ['key' => 'confirmed', 'label' => 'Chờ lấy hàng',   'threshold' => 1],
-        ['key' => 'shipping',  'label' => 'Chờ giao hàng',  'threshold' => 5],
-        ['key' => 'delivered', 'label' => 'Giao thành công','threshold' => 15],
+        ['key' => 'pending',   'label' => 'Chờ xác nhận',    'field' => 'created_at'],
+        ['key' => 'confirmed', 'label' => 'Chờ lấy hàng',     'field' => 'confirmed_at'],
+        ['key' => 'shipping',  'label' => 'Đang giao hàng',   'field' => 'shipped_at'],
+        ['key' => 'delivered', 'label' => 'Đã giao hàng',     'field' => 'delivered_at'],
+        ['key' => 'received',  'label' => 'Hoàn tất',         'field' => 'received_at'],
     ];
 
-    /**
-     * @return array{current: int, elapsed: int, steps: array}
-     * current: index (0..4) của step hiện tại
-     * elapsed: số phút đã trôi
-     * steps:   mảng steps có 'is_done' và 'is_current' cho từng step
-     */
+    private const FLOW = ['pending', 'confirmed', 'shipping', 'delivered', 'received'];
+
     public static function compute(array $order): array
     {
         $createdAt = Carbon::parse($order['created_at'] ?? now());
         $elapsed   = (int) $createdAt->diffInMinutes(now());
+        $stage     = OrderStatus::stageOf($order);
 
-        // Nếu status = 'cancelled' thì trả về flow huỷ (không dùng time-based)
-        if (($order['status'] ?? '') === 'cancelled') {
+        if ($stage === 'cancelled') {
             return [
                 'current'   => 0,
                 'elapsed'   => $elapsed,
@@ -41,47 +34,51 @@ class OrderTimeline
             ];
         }
 
-        $current = 0;
-        foreach (self::STEPS as $i => $step) {
-            if ($elapsed >= $step['threshold']) $current = $i;
+        if (\in_array($stage, ['return_requested', 'returned'], true)) {
+            return [
+                'current'   => 0,
+                'elapsed'   => $elapsed,
+                'cancelled' => false,
+                'return'    => true,
+                'steps'     => [],
+            ];
+        }
+
+        $currentIdx = array_search($stage, self::FLOW, true);
+        if ($currentIdx === false) {
+            $currentIdx = 0;
         }
 
         $steps = [];
         foreach (self::STEPS as $i => $step) {
-            $at = $createdAt->copy()->addMinutes($step['threshold']);
-            $isFuture = $i > $current;
+            $rawAt = $order[$step['field']] ?? null;
+            $at = $rawAt ? Carbon::parse($rawAt) : null;
             $steps[] = [
                 ...$step,
-                'is_done'    => $i < $current,
-                'is_current' => $i === $current,
+                'is_done'    => $i < $currentIdx,
+                'is_current' => $i === $currentIdx,
                 'at'         => $at,
-                'at_short'   => $at->format('H:i · d/m'),
-                'at_full'    => $at->format('H:i · d/m/Y'),
-                'is_future'  => $isFuture,
+                'at_short'   => $at?->format('H:i · d/m') ?? '—',
+                'at_full'    => $at?->format('H:i · d/m/Y') ?? '—',
+                'is_future'  => $i > $currentIdx,
             ];
         }
 
         return [
-            'current'   => $current,
+            'current'   => $currentIdx,
             'elapsed'   => $elapsed,
             'cancelled' => false,
             'steps'     => $steps,
         ];
     }
 
-    /** Tên stage hiện tại dạng text (để hiển thị trong list đơn). */
     public static function currentLabel(array $order): string
     {
-        if (($order['status'] ?? '') === 'cancelled') return 'Đã huỷ';
-        $t = self::compute($order);
-        return self::STEPS[$t['current']]['label'] ?? 'Đang xử lý';
+        return OrderStatus::label(OrderStatus::stageOf($order));
     }
 
-    /** Key stage hiện tại — dùng cho badge color mapping. */
     public static function currentKey(array $order): string
     {
-        if (($order['status'] ?? '') === 'cancelled') return 'cancelled';
-        $t = self::compute($order);
-        return self::STEPS[$t['current']]['key'] ?? 'pending';
+        return OrderStatus::stageOf($order);
     }
 }

@@ -9,39 +9,46 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/>
         </svg>
-        <input type="search" placeholder="Tìm hội thoại..." data-chat-search>
+        <input type="search" placeholder="Tìm khách, sản phẩm, tin nhắn..." data-chat-search>
     </div>
 
     <div class="admin-chat__list" data-chat-list>
         @forelse($threads as $t)
             @php
-                $isActive  = $t['id'] === $activeThreadId;
-                $isProduct = ($t['type'] ?? '') === 'product';
-                $isPinned  = $t['pinned'] ?? false;
-                $isMuted   = $t['muted']  ?? false;
-                $unread    = $t['unread_count'] ?? 0;
-                $searchKey = mb_strtolower(($t['title'] ?? '') . ' ' . ($t['last_preview'] ?? '') . ' ' . ($t['subtitle'] ?? ''));
+                $isActive   = $t['id'] === $activeThreadId;
+                $isProduct  = ($t['type'] ?? '') === 'product';
+                $isPinned   = $t['pinned'] ?? false;
+                $isMuted    = $t['muted']  ?? false;
+                $unread     = $t['unread_count'] ?? 0;
+                $userName   = $t['user_name'] ?? 'Khách';
+                $userEmail  = $t['user_email'] ?? '';
+                $topic      = $t['topic'] ?? ($t['title'] ?? '');
+                $preview    = $t['last_preview'] ?? ($t['subtitle'] ?? 'Chưa có tin nhắn');
+                $searchKey  = mb_strtolower($userName . ' ' . $userEmail . ' ' . $topic . ' ' . $preview . ' ' . ($t['title'] ?? ''));
             @endphp
             <a href="{{ route('admin.chat.show', ['threadId' => $t['id']]) }}"
                class="admin-chat__item @if($isActive) is-active @endif @if($unread) has-unread @endif"
                data-chat-thread
+               data-thread-id="{{ $t['id'] }}"
                data-search="{{ $searchKey }}">
                 <div class="admin-chat__avatar @if($isProduct) admin-chat__avatar--product @endif">
                     @if($isProduct && !empty($t['product']['image']))
-                        <img src="{{ $t['product']['image'] }}" alt="">
+                        <img src="{{ $t['product']['image'] }}" alt="" class="admin-chat__avatar-product">
+                        <span class="admin-chat__avatar-user">{{ mb_strtoupper(mb_substr($userName, 0, 1)) }}</span>
                     @else
-                        <span>{{ mb_strtoupper(mb_substr($t['title'] ?? 'U', 0, 1)) }}</span>
+                        <span>{{ mb_strtoupper(mb_substr($userName, 0, 1)) }}</span>
                     @endif
                 </div>
                 <div class="admin-chat__body">
                     <div class="admin-chat__top">
-                        <strong>
+                        <strong class="admin-chat__name" title="{{ $userName }}">
                             @if($isPinned)<span class="admin-chat__pin-mark" title="Đã ghim">📌</span>@endif
-                            {{ $t['title'] }}
+                            {{ $userName }}
                         </strong>
                         <span>{{ \Carbon\Carbon::parse($t['updated_at'])->diffForHumans(null, true) }}</span>
                     </div>
-                    <p>{{ $t['last_preview'] ?? ($t['subtitle'] ?? '') }}</p>
+                    <p class="admin-chat__topic" title="{{ $topic }}">{{ $topic }}</p>
+                    <p class="admin-chat__preview">{{ $preview }}</p>
                 </div>
                 <div class="admin-chat__meta">
                     @if($unread > 0)

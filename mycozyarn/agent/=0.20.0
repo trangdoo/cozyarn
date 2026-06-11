@@ -1,0 +1,7 @@
+Collecting aiosqlite
+  Using cached aiosqlite-0.22.1-py3-none-any.whl (17 kB)
+Installing collected packages: aiosqlite
+Successfully installed aiosqlite-0.22.1
+
+[notice] A new release of pip is available: 23.0.1 -> 26.1.1
+[notice] To update, run: E:\cozyarn\mycozyarn\agent\.venv\Scripts\python.exe -m pip install --upgrade pip

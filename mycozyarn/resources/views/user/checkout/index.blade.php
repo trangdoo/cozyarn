@@ -1,17 +1,17 @@
 @extends('layouts.public')
 
-@section('title', 'Thanh toán — CozyYarn')
+@section('title', __('messages.checkout.title') . ' — CozyYarn')
 
 @section('content')
 <section class="checkout-page">
     <div class="checkout-page__inner">
         <div class="checkout-page__head">
-            <span class="section-chip">Thanh toán</span>
-            <h1 class="checkout-page__title">Thông tin đặt hàng</h1>
+            <span class="section-chip">{{ __('messages.checkout.title') }}</span>
+            <h1 class="checkout-page__title">{{ __('messages.checkout.info') }}</h1>
             <div class="checkout-steps">
-                <span class="checkout-step is-done">1. Giỏ hàng</span>
-                <span class="checkout-step is-active">2. Thông tin &amp; thanh toán</span>
-                <span class="checkout-step">3. Hoàn tất</span>
+                <span class="checkout-step is-done">{{ __('messages.checkout.step_cart') }}</span>
+                <span class="checkout-step is-active">{{ __('messages.checkout.step_info') }}</span>
+                <span class="checkout-step">{{ __('messages.checkout.step_done') }}</span>
             </div>
         </div>
 
@@ -33,7 +33,7 @@
                 <section class="co-card">
                     <h3 class="co-card__title">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.9-3.1-7-7-7Z"/><circle cx="12" cy="9" r="2.5"/></svg>
-                        Địa chỉ giao hàng
+                        {{ __('messages.checkout.shipping') }}
                     </h3>
 
                     <div class="co-grid-2">
@@ -81,7 +81,7 @@
                 <section class="co-card">
                     <h3 class="co-card__title">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
-                        Phương thức thanh toán
+                        {{ __('messages.checkout.payment') }}
                     </h3>
                     <div class="co-pay-list">
                         <label class="co-pay">
@@ -91,8 +91,8 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
                             </span>
                             <span class="co-pay__body">
-                                <strong>Thanh toán khi nhận hàng (COD)</strong>
-                                <small>Kiểm tra hàng trước khi thanh toán — phổ biến, an toàn.</small>
+                                <strong>{{ __('messages.checkout.cod') }}</strong>
+                                <small>{{ __('messages.checkout.cod_desc') }}</small>
                             </span>
                         </label>
                         <label class="co-pay">
@@ -102,8 +102,8 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10l9-5 9 5v2H3zM5 12v6M9 12v6M15 12v6M19 12v6M3 20h18"/></svg>
                             </span>
                             <span class="co-pay__body">
-                                <strong>Chuyển khoản ngân hàng</strong>
-                                <small>Sau khi đặt hàng sẽ hiện QR VietQR · Hệ thống tự xác nhận khi tiền về.</small>
+                                <strong>{{ __('messages.checkout.bank') }}</strong>
+                                <small>{{ __('messages.checkout.bank_desc') }}</small>
                             </span>
                         </label>
                         <label class="co-pay">
@@ -113,15 +113,19 @@
                                 <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><circle cx="7" cy="16" r="3"/><circle cx="17" cy="16" r="3"/></svg>
                             </span>
                             <span class="co-pay__body">
-                                <strong>Ví MoMo</strong>
-                                <small>Quét mã QR MoMo sau khi xác nhận đơn hàng.</small>
+                                <strong>{{ __('messages.checkout.momo') }}</strong>
+                                <small>{{ __('messages.checkout.momo_desc') }}</small>
                             </span>
                         </label>
                     </div>
 
                     <label class="co-field" style="margin-top:14px">
-                        <span class="co-label">Mã giảm giá (nếu có)</span>
-                        <input type="text" name="discount_code" value="{{ old('discount_code') }}" placeholder="VD: COZY10" maxlength="40" style="text-transform:uppercase">
+                        <span class="co-label">{{ __('messages.checkout.coupon') }}</span>
+                        <div style="display:flex;gap:8px">
+                            <input type="text" name="discount_code" id="discount_code" value="{{ old('discount_code') }}" placeholder="COZY10" maxlength="40" style="text-transform:uppercase;flex:1">
+                            <button type="button" class="cart-btn cart-btn--ghost" id="apply-coupon-btn">{{ __('messages.checkout.coupon_apply') }}</button>
+                        </div>
+                        <small id="coupon-msg" style="color:#b55a82"></small>
                     </label>
 
                     {!! \App\Plugin\Hook::render('checkout.payment_extra') !!}
@@ -132,7 +136,7 @@
             <aside class="co-summary">
                 <h3 class="co-card__title" style="margin-top:0">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6"/></svg>
-                    Đơn hàng ({{ count($items) }} sản phẩm)
+                    {{ __('messages.checkout.summary', ['count' => count($items)]) }}
                 </h3>
 
                 <div class="co-item-list">
@@ -158,32 +162,79 @@
                 </div>
 
                 <div class="co-summary__row">
-                    <span>Tạm tính</span>
+                    <span>{{ __('messages.cart.subtotal') }}</span>
                     <strong>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong>
                 </div>
                 <div class="co-summary__row">
-                    <span>Phí vận chuyển</span>
+                    <span>{{ __('messages.checkout.shipping_fee') }}</span>
                     @if($shippingFee === 0)
-                        <strong style="color:#3d7a52">Miễn phí</strong>
+                        <strong style="color:#3d7a52">{{ __('messages.common.free') }}</strong>
                     @else
-                        <strong>{{ number_format($shippingFee, 0, ',', '.') }} ₫</strong>
+                        <strong id="summary-shipping">{{ money($shippingFee) }}</strong>
                     @endif
                 </div>
+                <div class="co-summary__row" id="summary-discount-row" hidden>
+                    <span>{{ __('messages.checkout.discount') }}</span>
+                    <strong id="summary-discount" style="color:#3d7a52">-0 ₫</strong>
+                </div>
                 @if($shippingFee > 0)
-                    <p class="co-summary__hint">Miễn phí vận chuyển cho đơn từ 500.000 ₫ hoặc mua từ 10 sản phẩm.</p>
+                    <p class="co-summary__hint">{{ __('messages.checkout.free_ship_hint') }}</p>
                 @endif
                 <div class="co-summary__total">
-                    <span>Tổng thanh toán</span>
-                    <strong>{{ number_format($total, 0, ',', '.') }} ₫</strong>
+                    <span>{{ __('messages.checkout.total') }}</span>
+                    <strong id="summary-total">{{ money($total) }}</strong>
                 </div>
 
                 <button type="submit" class="cart-btn cart-btn--primary cart-btn--block">
-                    Đặt hàng
+                    {{ __('messages.checkout.place_order') }}
                 </button>
 
-                <a href="{{ route('cart.index') }}" class="co-back">← Quay lại giỏ hàng</a>
+                <a href="{{ route('cart.index') }}" class="co-back">{{ __('messages.checkout.back_cart') }}</a>
             </aside>
         </form>
     </div>
 </section>
+@push('head')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('apply-coupon-btn');
+    const input = document.getElementById('discount_code');
+    const msg = document.getElementById('coupon-msg');
+    const discountRow = document.getElementById('summary-discount-row');
+    const discountEl = document.getElementById('summary-discount');
+    const totalEl = document.getElementById('summary-total');
+    if (!btn || !input) return;
+
+    btn.addEventListener('click', async function () {
+        msg.textContent = '';
+        const code = input.value.trim();
+        const token = document.querySelector('input[name="_token"]')?.value;
+        try {
+            const res = await fetch('{{ route('checkout.preview') }}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json'},
+                body: JSON.stringify({discount_code: code}),
+            });
+            const data = await res.json();
+            if (!data.ok) {
+                msg.textContent = data.message || 'Mã không hợp lệ.';
+                discountRow.hidden = true;
+                return;
+            }
+            if (data.discount > 0) {
+                discountRow.hidden = false;
+                discountEl.textContent = '-' + data.discount_fmt;
+                msg.textContent = 'Đã áp dụng mã ' + (data.code || code);
+            } else {
+                discountRow.hidden = true;
+                msg.textContent = code ? 'Không có giảm giá cho mã này.' : '';
+            }
+            totalEl.textContent = data.total_fmt;
+        } catch (e) {
+            msg.textContent = 'Không thể kiểm tra mã. Thử lại.';
+        }
+    });
+});
+</script>
+@endpush
 @endsection

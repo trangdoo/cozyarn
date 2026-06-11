@@ -68,9 +68,12 @@ class CartService
             throw new RuntimeException('Sản phẩm không còn bán.');
         }
 
-        $this->assertVariantStock($product, $variant, $qty);
+        $key = $this->cart->itemKeyFromProduct($product, $variant, $size);
+        $existing = $this->cart->findItem($userId, $key);
+        $existingQty = $existing ? (int) $existing->quantity : 0;
+        $this->assertVariantStock($product, $variant, $existingQty + $qty);
 
-        $this->cart->addOrIncrement($userId, $product->id, $variant, $size, $qty);
+        $this->cart->addOrIncrement($userId, $product->id, $variant, $size, $qty, (int) $product->price);
     }
 
     public function update(string $key, int $qty, ?int $userId = null): void
@@ -109,26 +112,37 @@ class CartService
             return [];
         }
 
+        $selected = $this->cart->getSelectedItems($userId);
+        if (empty($selected)) {
+            return [];
+        }
+
         $result = [];
-        foreach ($this->cart->getSelectedItems($userId) as $item) {
+        foreach ($selected as $item) {
             $product = $item->product;
             if (!$product || $product->status !== 'active') {
-                continue;
+                throw new RuntimeException('Một số sản phẩm đã chọn không còn bán. Vui lòng cập nhật giỏ hàng.');
             }
             $key = $this->cart->itemKey($item);
+            $price = $item->unit_price !== null ? (int) $item->unit_price : (int) $product->price;
             $result[$key] = [
                 'key'        => $key,
                 'category'   => $product->category?->slug ?? '',
                 'slug'       => $product->slug,
                 'name'       => $product->name,
                 'image'      => $product->thumbnail ?? '/images/1.jpg',
-                'price'      => (int) $product->price,
+                'price'      => $price,
                 'variant'    => $item->variant,
                 'size'       => $item->size,
                 'qty'        => (int) $item->quantity,
                 'product_id' => $product->id,
             ];
         }
+
+        if (count($result) < count($selected)) {
+            throw new RuntimeException('Không thể thanh toán — vui lòng kiểm tra lại giỏ hàng.');
+        }
+
         return $result;
     }
 

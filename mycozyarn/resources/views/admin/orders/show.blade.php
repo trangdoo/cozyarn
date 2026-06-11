@@ -4,17 +4,14 @@
 @section('page_title', 'Chi tiết đơn hàng')
 
 @php
-    use App\Support\OrderTimeline;
+    use App\Support\OrderStatus;
     $active = 'orders';
     $statusMap = [
         'pending' => 'Chờ xác nhận', 'placed' => 'Mới đặt', 'confirmed' => 'Chờ lấy hàng',
-        'shipping' => 'Đang giao', 'delivered' => 'Đã giao', 'received' => 'Hoàn tất',
+        'shipping' => 'Đang giao', 'delivered' => 'Đã giao — chờ hoàn tất', 'received' => 'Hoàn tất',
         'cancelled' => 'Đã huỷ', 'return_requested' => 'Yêu cầu trả', 'returned' => 'Đã hoàn tiền',
     ];
-    $rawStatus = $order['status'] ?? '';
-    $stage = \in_array($rawStatus, ['cancelled', 'returned', 'return_requested', 'received'], true)
-        ? $rawStatus
-        : OrderTimeline::currentKey($order);
+    $stage = OrderStatus::stageOf($order);
 @endphp
 
 @section('content')
@@ -71,6 +68,17 @@
                         </form>
                     </div>
                 </div>
+            @elseif($stage === 'delivered')
+                <div class="od-action-group">
+                    <strong>Đã giao — chờ xác nhận hoàn tất</strong>
+                    <p style="margin:0 0 10px;color:#5a5a5a;font-size:13px">Sau khi xác nhận hoàn tất, đơn sẽ được ghi vào doanh số chính thức.</p>
+                    <div class="od-action-group__btns">
+                        <form method="POST" action="{{ route('admin.orders.complete', $order['id']) }}">
+                            @csrf
+                            <button type="submit" class="admin-btn admin-btn--success">✓ Xác nhận hoàn tất đơn</button>
+                        </form>
+                    </div>
+                </div>
             @elseif($stage === 'return_requested')
                 <div class="od-action-group">
                     <strong>🔔 Khách yêu cầu trả hàng & hoàn tiền</strong>
@@ -104,7 +112,7 @@
                     @csrf @method('PATCH')
                     <select name="status">
                         @foreach($statusMap as $k => $label)
-                            <option value="{{ $k }}" @selected($k === $rawStatus)>{{ $label }}</option>
+                            <option value="{{ $k }}" @selected($k === ($order['status'] ?? ''))>{{ $label }}</option>
                         @endforeach
                     </select>
                     <input type="text" name="note" placeholder="Ghi chú (lý do đổi)" maxlength="300">
@@ -219,6 +227,10 @@
             <div style="padding: 14px 20px; border-top: 1px solid #f5d6e3;">
                 <div class="co-summary__row"><span>Tạm tính</span><strong>{{ number_format($order['subtotal'] ?? 0, 0, ',', '.') }}₫</strong></div>
                 <div class="co-summary__row"><span>Phí vận chuyển</span><strong>{{ ($order['shippingFee'] ?? 0) === 0 ? 'Miễn phí' : number_format($order['shippingFee'], 0, ',', '.') . '₫' }}</strong></div>
+                @if(($order['discount'] ?? 0) > 0)
+                <div class="co-summary__row"><span>Giảm giá ({{ $order['discount_code'] ?? '' }})</span><strong style="color:#3d7a52">-{{ number_format($order['discount'], 0, ',', '.') }}₫</strong></div>
+                @endif
+                <div class="co-summary__row"><span>Thanh toán</span><strong>{{ strtoupper($order['payment'] ?? '') }} · {{ ($order['payment_status'] ?? 'pending') === 'paid' ? 'Đã trả' : 'Chờ' }}</strong></div>
                 <div class="co-summary__total"><span>Tổng</span><strong style="color:#b55a82">{{ number_format($order['total'] ?? 0, 0, ',', '.') }}₫</strong></div>
             </div>
         </section>

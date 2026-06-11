@@ -3,7 +3,7 @@
 @section('title', 'Thông tin tài khoản — CozyYarn')
 
 @push('head')
-    @vite(['resources/js/auth-validate.js'])
+    @vite(['resources/css/auth.css', 'resources/js/auth-validate.js'])
 @endpush
 
 @section('content')

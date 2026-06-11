@@ -82,6 +82,16 @@
                 <div class="auth-field">
                     <span class="auth-field__icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2l3 7h7l-5.5 4.5 2 7L12 17l-6.5 3.5 2-7L2 9h7z"/>
+                        </svg>
+                    </span>
+                    <input type="text" name="token" placeholder="Mã xác nhận (từ email)" required
+                           value="{{ old('token', $demoToken ?? '') }}" autocomplete="one-time-code">
+                </div>
+
+                <div class="auth-field">
+                    <span class="auth-field__icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="5" y="11" width="14" height="10" rx="2"/>
                             <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
                         </svg>

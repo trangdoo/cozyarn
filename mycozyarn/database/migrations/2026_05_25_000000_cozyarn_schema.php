@@ -57,6 +57,7 @@ return new class extends Migration {
             $table->string('name', 100);
             $table->string('slug', 150)->unique();
             $table->text('description')->nullable();
+            $table->string('tag', 80)->nullable();
             $table->string('image', 255)->nullable();
             $table->timestamps();
         });
@@ -76,6 +77,7 @@ return new class extends Migration {
             $table->string('thumbnail', 255)->nullable();
             $table->json('variants')->nullable();
             $table->json('sizes')->nullable();
+            $table->json('features')->nullable();
             $table->string('status', 20)->default('active');
             $table->timestamps();
         });
@@ -86,6 +88,16 @@ return new class extends Migration {
             $table->string('image_url', 255);
             $table->boolean('is_primary')->default(false);
             $table->timestamp('created_at')->useCurrent();
+        });
+
+        Schema::create('app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('group', 40)->default('general');
+            $table->string('key', 80);
+            $table->json('value')->nullable();
+            $table->timestamps();
+            $table->unique(['group', 'key']);
+            $table->index('group');
         });
 
         Schema::create('coupons', function (Blueprint $table) {
@@ -114,6 +126,7 @@ return new class extends Migration {
             $table->string('variant', 80)->nullable();
             $table->string('size', 30)->nullable();
             $table->unsignedInteger('quantity')->default(1);
+            $table->decimal('unit_price', 12, 2)->nullable();
             $table->boolean('selected')->default(true);
             $table->timestamps();
             $table->unique(['cart_id', 'product_id', 'variant', 'size'], 'cart_item_unique');
@@ -139,6 +152,7 @@ return new class extends Migration {
             $table->json('status_history')->nullable();
             $table->text('note')->nullable();
             $table->timestamp('paid_at')->nullable();
+            $table->unsignedBigInteger('matched_transaction_id')->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamp('shipped_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
@@ -147,9 +161,12 @@ return new class extends Migration {
             $table->string('cancel_reason', 500)->nullable();
             $table->timestamp('return_requested_at')->nullable();
             $table->string('return_reason', 500)->nullable();
+            $table->string('return_rejection_reason', 500)->nullable();
             $table->json('return_evidence')->nullable();
             $table->timestamp('refunded_at')->nullable();
             $table->timestamps();
+            $table->index(['payment_status', 'status']);
+            $table->index(['user_id', 'status']);
         });
 
         Schema::create('order_items', function (Blueprint $table) {
@@ -184,6 +201,13 @@ return new class extends Migration {
             $table->string('reference_code', 100)->nullable();
             $table->text('body')->nullable();
             $table->timestamp('created_at')->useCurrent();
+        });
+
+        Schema::table('orders', function (Blueprint $table) {
+            $table->foreign('matched_transaction_id')
+                ->references('id')
+                ->on('transactions')
+                ->nullOnDelete();
         });
 
         Schema::create('reviews', function (Blueprint $table) {
@@ -311,9 +335,13 @@ return new class extends Migration {
         Schema::dropIfExists('reviews');
         Schema::dropIfExists('transactions');
         Schema::dropIfExists('order_items');
+        Schema::table('orders', function (Blueprint $table) {
+            $table->dropForeign(['matched_transaction_id']);
+        });
         Schema::dropIfExists('orders');
         Schema::dropIfExists('cart_items');
         Schema::dropIfExists('carts');
+        Schema::dropIfExists('app_settings');
         Schema::dropIfExists('coupons');
         Schema::dropIfExists('product_images');
         Schema::dropIfExists('products');

@@ -14,7 +14,7 @@
 @section('title', "{$pageTitle} — CozyYarn")
 
 @php
-    use App\Support\OrderTimeline;
+    use App\Support\OrderStatus;
     $statusMap = [
         'pending'          => ['Chờ xác nhận',         '#fff6cc', '#9a7a1f'],
         'placed'           => ['Đã đặt hàng',          '#fff6cc', '#9a7a1f'],
@@ -34,7 +34,7 @@
 
     $emptyConfig = [
         'active'    => ['title' => 'Chưa có đơn nào',            'desc' => 'Tìm sản phẩm yêu thích và đặt đơn đầu tiên của bạn.'],
-        'completed' => ['title' => 'Chưa có đơn hoàn tất',        'desc' => 'Khi bạn xác nhận đã nhận hàng, đơn sẽ xuất hiện ở đây.'],
+        'completed' => ['title' => 'Chưa có đơn hoàn tất', 'desc' => 'Khi shop xác nhận hoàn tất đơn hàng, đơn sẽ xuất hiện ở đây.'],
         'cancelled' => ['title' => 'Không có đơn đã huỷ',         'desc' => 'Tất cả đơn của bạn đang được xử lý hoặc đã hoàn tất.'],
         'returned'  => ['title' => 'Không có đơn trả hàng',       'desc' => 'Bạn chưa từng gửi yêu cầu trả hàng & hoàn tiền nào.'],
     ];
@@ -58,6 +58,9 @@
             <p class="acc-page__sub">
                 @if(count($orders) > 0)
                     Bạn có {{ count($orders) }} đơn trong mục này.
+                    @if($activeTab === 'active')
+                        Tổng giá trị đang xử lý: <strong>{{ number_format(array_sum(array_column($orders, 'total')), 0, ',', '.') }} ₫</strong>.
+                    @endif
                 @else
                     {{ $empty['desc'] }}
                 @endif
@@ -106,11 +109,7 @@
                     <div class="order-list">
                         @foreach($orders as $order)
                             @php
-                                $rawStatus = $order['status'] ?? '';
-                                // Ưu tiên trạng thái thủ công, còn lại tính theo timeline
-                                $stageKey = \in_array($rawStatus, ['cancelled', 'returned', 'return_requested', 'received'], true)
-                                    ? $rawStatus
-                                    : OrderTimeline::currentKey($order);
+                                $stageKey = OrderStatus::stageOf($order);
                                 [$statusText, $statusBg, $statusColor] = $statusMap[$stageKey] ?? $statusMap['pending'];
                                 $payText = $payMap[$order['payment']] ?? $order['payment'];
                                 $totalQty = array_sum(array_column($order['items'], 'qty'));

@@ -49,6 +49,29 @@ class CheckoutService
     }
 
     /**
+     * Preview discount without placing order.
+     * @return array{total: int, discount: int, code: ?string, subtotal: int, shippingFee: int}
+     */
+    public function previewTotals(int $userId, ?string $discountCode = null): array
+    {
+        $items = $this->getCheckoutItems($userId);
+        if (empty($items)) {
+            throw new RuntimeException('Chưa có sản phẩm nào được chọn.');
+        }
+
+        [$subtotal, $shippingFee, $total] = $this->calcTotals($items);
+        $couponResult = $this->coupons->applyOrFail($discountCode, $subtotal, $shippingFee, $total);
+
+        return [
+            'subtotal'    => $subtotal,
+            'shippingFee' => $shippingFee,
+            'total'       => $couponResult['total'],
+            'discount'    => $couponResult['discount'],
+            'code'        => $couponResult['code'],
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $data validated checkout form
      * @return array{order: Order, orderId: string, total: int, payment: string}
      */
@@ -61,11 +84,10 @@ class CheckoutService
 
         [$subtotal, $shippingFee, $total] = $this->calcTotals($items);
 
-        $couponResult = $this->coupons->apply($discountCode, $subtotal, $shippingFee, $total);
+        $couponResult = $this->coupons->applyOrFail($discountCode, $subtotal, $shippingFee, $total);
         $total        = $couponResult['total'];
         $discount     = $couponResult['discount'];
 
-        // Plugin khác vẫn có thể chỉnh tổng (WelcomeBanner không dùng, giữ hook mở rộng).
         $newTotal = (int) Hook::filter('checkout.total', $total, [
             'code'        => $discountCode ?? '',
             'subtotal'    => $subtotal,
@@ -78,7 +100,7 @@ class CheckoutService
         }
 
         $order = DB::transaction(function () use ($userId, $data, $items, $subtotal, $shippingFee, $discount, $discountCode, $total, $couponResult) {
-            $this->inventory->decrementForOrderItems($items);
+            $this->inventory->validateAndDecrementForOrderItems($items);
 
             $order = OrderStore::create($userId, $data, $items, [
                 'subtotal'      => $subtotal,
@@ -93,7 +115,7 @@ class CheckoutService
             $this->cart->clearCheckoutSelection($userId);
 
             if ($discount > 0 && !empty($couponResult['code'])) {
-                $this->coupons->incrementUsage($couponResult['code']);
+                $this->coupons->incrementUsageLocked($couponResult['code']);
             }
 
             return $order;
@@ -107,10 +129,10 @@ class CheckoutService
                 'type'    => 'order_new',
                 'title'   => "Đơn hàng mới #DH{$orderId} (COD)",
                 'content' => sprintf(
-                    '%s · %s · %s ₫',
+                    '%s · %s · %s',
                     $data['name'],
                     $data['phone'],
-                    number_format($total, 0, ',', '.'),
+                    money($total),
                 ),
                 'link'    => route('admin.orders.show', ['id' => $orderId]),
                 'meta'    => ['order_id' => $orderId, 'payment' => 'cod', 'total' => $total],

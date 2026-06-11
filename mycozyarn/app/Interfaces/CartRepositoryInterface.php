@@ -14,7 +14,9 @@ interface CartRepositoryInterface
 
     public function findItem(int $userId, string $key): ?CartItem;
 
-    public function addOrIncrement(int $userId, int $productId, ?string $variant, ?string $size, int $qty): CartItem;
+    public function addOrIncrement(int $userId, int $productId, ?string $variant, ?string $size, int $qty, ?int $unitPrice = null): CartItem;
+
+    public function itemKeyFromProduct(\App\Models\Product $product, ?string $variant, ?string $size): string;
 
     public function updateQuantity(int $userId, string $key, int $qty): bool;
 

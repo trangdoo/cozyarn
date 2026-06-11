@@ -53,15 +53,16 @@ class AuthController extends Controller
         // chạy được, server tự băm để giữ pipeline thống nhất với DB.
         $password = ClientPasswordNormalizer::normalize((string) $request->input('password'));
 
-        // Báo lỗi rõ ràng hơn khi tài khoản bị khoá
-        $user = $this->users->findByEmail($email);
-        if ($user && !$this->users->isActive($user)) {
-            return back()
-                ->withErrors(['email' => 'Tài khoản đã bị khoá. Vui lòng liên hệ shop để biết thêm chi tiết.'])
-                ->withInput($request->only('email'));
-        }
-
         if (Auth::attempt(['email' => $email, 'password' => $password], $remember)) {
+            $user = Auth::user();
+            if (!$this->users->isActive($user)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()
+                    ->withErrors(['email' => __('messages.auth.login_failed')])
+                    ->withInput($request->only('email'));
+            }
             $request->session()->regenerate();
 
             // Admin vào dashboard, user về trang chủ
@@ -72,7 +73,7 @@ class AuthController extends Controller
         }
 
         return back()
-            ->withErrors(['email' => 'Email hoặc mật khẩu không đúng.'])
+            ->withErrors(['email' => __('messages.auth.login_failed')])
             ->withInput($request->only('email'));
     }
 
@@ -113,31 +114,25 @@ class AuthController extends Controller
     {
         $data = $request->validated();
 
-        if (!$this->auth->canRequestReset($data['email'])) {
+        $ip = (string) $request->ip();
+
+        if (!$this->auth->canRequestReset($data['email'], $ip)) {
             return back()
-                ->withErrors(['email' => 'Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau.'])
+                ->withErrors(['email' => __('messages.auth.reset_rate_limit')])
                 ->withInput();
         }
+
+        $this->auth->recordResetAttempt($data['email'], $ip);
 
         $user = $this->users->findByEmail($data['email']);
-
-        if (!$user) {
-            return back()
-                ->withErrors(['email' => 'Không tìm thấy tài khoản với email này.'])
-                ->withInput();
+        if ($user && $this->users->isActive($user)) {
+            $this->auth->issuePasswordResetToken($user);
+            $this->auth->startResetSession($user->email);
+            return redirect()->route('password.reset');
         }
 
-        if (!$this->users->isActive($user)) {
-            return back()
-                ->withErrors(['email' => 'Tài khoản đã bị khoá. Vui lòng liên hệ shop.'])
-                ->withInput();
-        }
-
-        $this->auth->recordResetAttempt($data['email']);
-        $this->auth->issuePasswordResetToken($user);
-        $this->auth->startResetSession($user->email);
-
-        return redirect()->route('password.reset');
+        return redirect()->route('password.forgot')
+            ->with('cart_flash', __('messages.auth.reset_sent_generic'));
     }
 
     public function showResetForm(Request $request)
@@ -169,6 +164,13 @@ class AuthController extends Controller
         }
 
         $data = $request->validated();
+
+        $token = (string) ($data['token'] ?? session('password_reset_plain_token', ''));
+        if ($token === '' || !$this->auth->verifyAndConsumeToken($email, $token)) {
+            $this->auth->clearResetSession();
+            return redirect()->route('password.forgot')
+                ->withErrors(['email' => 'Mã xác nhận không hợp lệ hoặc đã hết hạn.']);
+        }
 
         try {
             $this->users->resetPasswordByEmail($email, $data['password']);
