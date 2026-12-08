@@ -1,0 +1,28 @@
+id,domain,feature,legacy_source,target_contract,phase,decision,test_case
+ID-01,Identity,Đăng ký tài khoản,AuthController@register,POST /api/v1/auth/register,P3,Giữ nguyên nghiệp vụ + Zod validation,auth.register.spec
+ID-02,Identity,Đăng nhập & tương thích mật khẩu legacy,AuthController@login + ClientPasswordNormalizer,POST /api/v1/auth/login,P3,Hỗ trợ bcrypt($2y$ + SHA256) và rehash sang $2b$,auth.legacy-password.spec
+ID-03,Identity,Refresh token rotation & đăng xuất,Laravel Session,POST /api/v1/auth/refresh + /logout,P3,Access token memory + Refresh HttpOnly cookie + CSRF,auth.refresh.spec
+ID-04,Identity,Quên & đặt lại mật khẩu,AuthController@verifyForgotEmail/resetPassword,POST /api/v1/auth/forgot-password + /reset-password,P3,Token hash MySQL + gửi email qua BullMQ,auth.reset.spec
+ID-05,Identity,OAuth Google & Facebook,SocialAuthController,GET /api/v1/auth/:provider + callback,P3,Kiểm chứng state & không auto-link email chưa xác minh,auth.oauth.spec
+ID-06,Identity,Hồ sơ cá nhân & khóa tài khoản,UserController + Admin\UserController,GET/PATCH /api/v1/users/me + /admin/users,P3/P6,Kiểm tra active trên thao tác nhạy cảm,users.profile.spec
+CAT-01,Catalog,Danh mục & sản phẩm (lọc/tìm/sort/phân trang),ShopController + SearchController,GET /api/v1/catalog/categories + /products,P4/P5,Allowlist sort + parameterized SQL,catalog.list.spec
+CAT-02,Catalog,Chi tiết sản phẩm (ảnh/variants/sizes/tồn kho),ShopController@product,GET /api/v1/catalog/products/:slug,P4/P5,MySQL authoritative price & stock,catalog.detail.spec
+CAT-03,Catalog,Admin CRUD + Bulk + Import/Export CSV/JSON/XML,Admin\ProductController + Admin\CategoryController,/api/v1/admin/products + /categories,P6,Validate schema + chống formula injection,admin.catalog.spec
+CRT-01,Cart,Giỏ hàng DB-first (thêm/sửa/xóa/chọn dòng/buy-now),CartController + CheckoutController@buyNow,/api/v1/cart/*,P4/P5,UNIQUE(cart_id product_id variant size),cart.crud.spec
+CHK-01,Checkout,Tính tạm tính + freeship 500k/10sp + coupon,CheckoutService + CouponService,POST /api/v1/checkout/preview,P4/P5,Server tính toán 100% không tin giá client,checkout.preview.spec
+CHK-02,Checkout,Đặt hàng atomic + idempotency key,CheckoutService@placeOrder,POST /api/v1/orders,P4/P5,Single connection tx + row lock + 20-way concurrency test,checkout.concurrency.spec
+ORD-01,Orders,Lịch sử/chi tiết/hủy/xác nhận nhận/trả hàng,UserController@orders* + Admin\OrderController,/api/v1/orders/* + /admin/orders/*,P4/P5/P6,Giữ đủ trạng thái legacy; hoàn kho đúng 1 lần,orders.lifecycle.spec
+PAY-01,Payments,Tạo mã VietQR & kiểm tra trạng thái thanh toán,CheckoutController@pay/payStatus,GET /api/v1/orders/:id/payment,P4/P5,API authoritative + Socket push + fallback poll,payment.vietqr.spec
+PAY-02,Payments,SePay Webhook đối soát & idempotency,WebHookController@sepay,POST /api/v1/webhooks/sepay,P4,ADR-003: exact amount auto-settle; mismatch reconcile,payment.sepay.spec
+REV-01,Reviews,Đánh giá sau mua hàng & phản hồi Admin,ReviewController + Admin\OrderController@replyReview,/api/v1/reviews/*,P4/P5/P6,UNIQUE(order_id item_key) + ownership check,reviews.spec
+BLG-01,Blog,Danh mục/bài viết/likes/nổi bật & Admin CRUD,BlogController + Admin\BlogController,/api/v1/blog/* + /admin/blog/*,P4/P5/P6,Giữ nguyên JSON sections & likes,blog.spec
+CHT-01,Chat,Chat User-Admin (text/ảnh/read receipt/pin/mute),ChatController + Admin\ChatController + poll.js,/api/v1/threads/* + Socket.IO,P7,Persist before emit + room auth + reconnect dedupe,chat.realtime.spec
+NTF-01,Notifications,Thông báo User/Admin & Broadcast theo lịch,NotificationController + Admin\NotificationController,/api/v1/notifications/* + BullMQ,P7,Outbox + BullMQ scheduled/retry idempotent,notifications.spec
+ADM-01,Admin,Dashboard doanh thu & cấu hình hệ thống,Admin\DashboardController + Admin\SettingsController,/api/v1/admin/dashboard + /admin/settings,P6,Doanh số tính theo status=received; ẩn secrets,admin.dashboard.spec
+EXT-01,Extensions,3 Themes (cozy/mint/night) runtime,Admin\SkinController + ThemeManager,GET/PUT /api/v1/settings/theme + CSS vars,P8,Đổi theme không rebuild,theme.spec
+EXT-02,Extensions,2 Plugins tin cậy (WelcomeBanner/DiscountCode),Admin\PluginController + PluginManager,Static plugin registry + app_settings toggle,P8,Không arbitrary code exec; deterministic filter,plugins.spec
+EXT-03,Extensions,6 ngôn ngữ & 10 tiền tệ hiển thị,LocaleManager + lang/*/messages.php,JSON i18n + VND authoritative checkout,P8,Quy đổi chỉ để hiển thị; thanh toán luôn VND,i18n.spec
+AI-01,AI Agent,Single Agent ReAct Harness + Typed Tools + SSE,FastAPI agent + AgentService,POST /api/v1/agent/chat/stream,P9,ADR-005: bỏ raw sql_query; real token streaming,agent.harness.spec
+AI-02,AI Agent,Stateful HITL Approval Gate cho thao tác ghi,confirmed=true trong prompt cũ,POST /api/v1/agent/approvals/:id/approve|reject,P9,Atomic claim + revalidate resource; không tin LLM confirmed,agent.hitl.spec
+AI-03,AI RAG,RAG (MySQL lexical + Qdrant dense + RRF benchmark),Search*Tool (str_contains),Qdrant + BullMQ indexer + Eval 80 cases,P10,Recall@5 >= 0.80; MySQL authoritative price/stock,agent.rag-eval.spec
+OPS-01,Deployment,Docker Compose + Nginx + CI + Migration Runbook,mycozyarn/docker-compose.yml,docker-compose.yml + infra/nginx + .github/workflows,P1/P2/P12,Static SPA + Express API/Worker + MySQL/Redis/Qdrant,ci.smoke.spec

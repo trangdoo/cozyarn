@@ -1,0 +1,67 @@
+export const SITE_CONFIG = {
+  siteName: 'CozyYarn',
+  tagline: 'Handmade · Pastel · Cozy',
+  avatar: '/images/avartar.jpg',
+  logo: '/images/avartar.jpg',
+  footerAbout:
+    'Tiệm len handmade nhỏ xinh — nơi mỗi cuộn len được chọn lọc kỹ càng để mang đến sự ấm áp và cảm hứng sáng tạo cho bạn.',
+  contact: {
+    address: 'Mỹ Đình, Nam Từ Liêm, Hà Nội',
+    phone: '0123.456.789',
+    email: 'hello@cozyyarn.vn',
+  },
+  social: {
+    facebook: 'https://www.facebook.com/ne.mituot.257',
+    instagram: 'https://www.instagram.com/_t.298/',
+    tiktok: 'https://www.tiktok.com/@_doo.ttter',
+    messenger: 'https://www.facebook.com/messages/e2ee/t/7308852142511151',
+    zalo: '#',
+  },
+  hours: [
+    { label: 'Thứ 2 – Thứ 6', time: '8:00 – 21:00' },
+    { label: 'Thứ 7', time: '9:00 – 21:00' },
+    { label: 'Chủ nhật', time: '9:00 – 18:00' },
+  ],
+  homeTagline: {
+    sub: 'Chào mừng bạn đến với CozyYarn',
+    body: 'Tiệm len handmade nhỏ xinh - nơi mỗi cuộn len\nđược chọn lọc kỹ càng để mang đến sự ấm áp\nvà cảm hứng sáng tạo cho bạn.',
+  },
+  carousel: [
+    {
+      image: '/images/1.jpg',
+      small: 'Welcome to',
+      title: 'Handmade Yarn Products',
+      desc: 'Discover beautiful handmade yarn and accessories for your every project.',
+      btnText: 'SHOP NOW',
+      btnUrl: '/shop',
+      tone: 'tone-1',
+    },
+    {
+      image: '/images/2.jpg',
+      small: 'Cozy collection',
+      title: 'Soft Pastel Fibers',
+      desc: 'Pick premium yarn bundles to bring comfort and warmth to your creations.',
+      btnText: 'SHOP NOW',
+      btnUrl: '/shop',
+      tone: 'tone-2',
+    },
+    {
+      image: '/images/3.jpg',
+      small: 'Maker essentials',
+      title: 'Needles & Cute Tools',
+      desc: 'Everything you need from starter kits to pro tools in one sweet place.',
+      btnText: 'SHOP NOW',
+      btnUrl: '/shop',
+      tone: 'tone-3',
+    },
+    {
+      image: '/images/4.jpg',
+      small: 'Try new patterns',
+      title: 'Creative Starter Packs',
+      desc: 'Follow ready templates and create handmade gifts for friends and family.',
+      btnText: 'SHOP NOW',
+      btnUrl: '/shop',
+      tone: 'tone-4',
+    },
+  ],
+} as const;

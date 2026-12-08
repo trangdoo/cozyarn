@@ -18,6 +18,13 @@ const EnvSchema = z.object({
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().int().default(6379),
   REDIS_PASSWORD: z.string().optional().default(''),
+  JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-change-in-production'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  SEPAY_API_KEY: z.string().optional().default(''),
+  VIETQR_BANK_ID: z.string().default('MB'),
+  VIETQR_ACCOUNT_NO: z.string().default('0000000000'),
+  VIETQR_ACCOUNT_NAME: z.string().default('COZYARN STUDIO'),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

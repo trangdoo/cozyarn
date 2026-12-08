@@ -8,6 +8,13 @@ import { pingDatabase } from './database/pool';
 import { openApiSpec } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { requestIdMiddleware } from './middleware/request-id';
+import { createAuthRouter } from './modules/auth/auth.routes';
+import { createBlogRouter } from './modules/blog/blog.routes';
+import { createCartRouter } from './modules/cart/cart.routes';
+import { createCatalogRouter } from './modules/catalog/catalog.routes';
+import { createOrdersRouter } from './modules/orders/orders.routes';
+import { createPaymentsRouter } from './modules/payments/payments.routes';
+import { createReviewsRouter } from './modules/reviews/reviews.routes';
 
 export interface CreateAppOptions {
   checkDb?: () => Promise<boolean>;
@@ -59,6 +66,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
     res.json(openApiSpec);
   });
   apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
+  // P3 & P4 Business Modules
+  apiV1.use('/auth', createAuthRouter());
+  apiV1.use('/catalog', createCatalogRouter());
+  apiV1.use('/cart', createCartRouter());
+  apiV1.use('/orders', createOrdersRouter());
+  apiV1.use('/', createPaymentsRouter());
+  apiV1.use('/reviews', createReviewsRouter());
+  apiV1.use('/blog', createBlogRouter());
 
   app.use('/api/v1', apiV1);
   app.use(notFoundHandler);
