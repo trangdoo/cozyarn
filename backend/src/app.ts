@@ -18,6 +18,7 @@ import { createNotificationsRouter } from './modules/notifications/notifications
 import { createOrdersRouter } from './modules/orders/orders.routes';
 import { createPaymentsRouter } from './modules/payments/payments.routes';
 import { createReviewsRouter } from './modules/reviews/reviews.routes';
+import { createSettingsRouter } from './modules/settings/settings.routes';
 
 export interface CreateAppOptions {
   checkDb?: () => Promise<boolean>;
@@ -80,6 +81,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   apiV1.use('/blog', createBlogRouter());
   apiV1.use('/threads', createChatRouter());
   apiV1.use('/notifications', createNotificationsRouter());
+  apiV1.use('/settings', createSettingsRouter());
   apiV1.use('/admin', createAdminRouter());
 
   app.use('/api/v1', apiV1);
