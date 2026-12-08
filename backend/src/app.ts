@@ -8,6 +8,7 @@ import { pingDatabase } from './database/pool';
 import { openApiSpec } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { requestIdMiddleware } from './middleware/request-id';
+import { createAdminRouter } from './modules/admin/admin.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBlogRouter } from './modules/blog/blog.routes';
 import { createCartRouter } from './modules/cart/cart.routes';
@@ -75,6 +76,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   apiV1.use('/', createPaymentsRouter());
   apiV1.use('/reviews', createReviewsRouter());
   apiV1.use('/blog', createBlogRouter());
+  apiV1.use('/admin', createAdminRouter());
 
   app.use('/api/v1', apiV1);
   app.use(notFoundHandler);

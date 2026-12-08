@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './layout';
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AboutPage } from '@/pages/AboutPage';
 import { BlogDetailPage } from '@/pages/BlogDetailPage';
 import { BlogPage } from '@/pages/BlogPage';
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
       { path: 'thanh-toan/quet-qr/:id', element: <VietQrPage /> },
       { path: 'dat-hang-thanh-cong/:id', element: <OrderSuccessPage /> },
       { path: 'don-hang', element: <OrdersPage /> },
+      { path: 'admin', element: <AdminDashboardPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

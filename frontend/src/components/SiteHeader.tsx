@@ -165,6 +165,15 @@ export function SiteHeader() {
                     </svg>
                   </button>
                   <div className="action-dropdown">
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        className="action-dropdown__item"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        Quản trị Admin
+                      </Link>
+                    )}
                     <Link
                       to="/don-hang"
                       className="action-dropdown__item"
