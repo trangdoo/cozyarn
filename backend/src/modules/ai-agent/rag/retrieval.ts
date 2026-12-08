@@ -125,13 +125,14 @@ export async function searchQdrantDense(
 
 export async function hybridRetrievePublic(query: string, topK = 5): Promise<RankedDoc[]> {
   const like = `%${query.trim()}%`;
+  const safeTopK = Math.max(1, Math.min(20, Math.trunc(Number(topK) || 5)));
   const [prodRows] = await getPool().execute<RowDataPacket[]>(
     `SELECT p.id, p.name, p.slug, p.short_desc, c.slug AS category_slug
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id
      WHERE p.status = 'active' AND (p.name LIKE ? OR p.short_desc LIKE ? OR p.description LIKE ?)
-     LIMIT ?`,
-    [like, like, like, topK],
+     LIMIT ${safeTopK}`,
+    [like, like, like],
   );
 
   const lexicalList = prodRows.map((r) => {

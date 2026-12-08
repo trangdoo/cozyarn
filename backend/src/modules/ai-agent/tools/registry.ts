@@ -26,14 +26,15 @@ export function buildDomainTools(ordersService = new OrdersService()): AgentTool
       },
       async execute(args: { query: string; limit: number }) {
         const like = `%${args.query}%`;
+        const safeLimit = Math.max(1, Math.min(10, Math.trunc(Number(args.limit) || 5)));
         const [rows] = await getPool().execute<RowDataPacket[]>(
           `SELECT p.id, p.name, p.slug, p.price, p.stock_quantity, p.unit, p.short_desc, c.slug AS category_slug
            FROM products p
            LEFT JOIN categories c ON c.id = p.category_id
            WHERE p.status = 'active' AND (p.name LIKE ? OR p.short_desc LIKE ? OR p.description LIKE ?)
            ORDER BY p.updated_at DESC
-           LIMIT ?`,
-          [like, like, like, args.limit],
+           LIMIT ${safeLimit}`,
+          [like, like, like],
         );
         return rows.map((r) => ({
           id: String(r.id),
@@ -87,10 +88,11 @@ export function buildDomainTools(ordersService = new OrdersService()): AgentTool
       },
       async execute(args: { limit: number }, actor: AgentActor) {
         if (!actor.userId) return { error: 'Bạn cần đăng nhập để tra cứu đơn hàng.' };
+        const safeLimit = Math.max(1, Math.min(10, Math.trunc(Number(args.limit) || 5)));
         const [rows] = await getPool().execute<RowDataPacket[]>(
           `SELECT id, total_amount, payment_method, payment_status, status, created_at
-           FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
-          [actor.userId, args.limit],
+           FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ${safeLimit}`,
+          [actor.userId],
         );
         return rows.map((r) => ({
           orderCode: `DH${r.id}`,

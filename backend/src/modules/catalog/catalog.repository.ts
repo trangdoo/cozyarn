@@ -79,7 +79,9 @@ export class CatalogRepository {
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     const orderSql = SORT_ALLOWLIST[query.sort || 'newest'] ?? SORT_ALLOWLIST.newest;
-    const offset = (query.page - 1) * query.limit;
+    const safeLimit = Math.max(1, Math.min(50, Math.trunc(Number(query.limit) || 12)));
+    const safePage = Math.max(1, Math.trunc(Number(query.page) || 1));
+    const safeOffset = (safePage - 1) * safeLimit;
 
     const [countRows] = await getPool().execute<RowDataPacket[]>(
       `SELECT COUNT(*) AS total
@@ -96,16 +98,16 @@ export class CatalogRepository {
        LEFT JOIN categories c ON c.id = p.category_id
        ${whereSql}
        ORDER BY ${orderSql}
-       LIMIT ? OFFSET ?`,
-      [...params, query.limit, offset],
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params,
     );
 
     return {
       items: rows.map((r) => this.mapProduct(r)),
       total,
-      page: query.page,
-      limit: query.limit,
-      totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
     };
   }
 

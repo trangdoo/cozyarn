@@ -18,6 +18,7 @@ export class HttpError extends Error {
 }
 
 let inMemoryAccessToken: string | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -27,7 +28,31 @@ export function getAccessToken(): string | null {
   return inMemoryAccessToken;
 }
 
-export async function httpRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function silentRefreshToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as { accessToken?: string };
+        inMemoryAccessToken = data.accessToken ?? null;
+        return inMemoryAccessToken;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+export async function httpRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  allowRetry = true,
+): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -41,6 +66,22 @@ export async function httpRequest<T>(path: string, init: RequestInit = {}): Prom
     headers,
     credentials: 'include',
   });
+
+  // Single-flight silent refresh on expired Access Token (skip auth endpoints)
+  if (
+    res.status === 401 &&
+    allowRetry &&
+    !path.startsWith('/auth/login') &&
+    !path.startsWith('/auth/register') &&
+    !path.startsWith('/auth/refresh')
+  ) {
+    const refreshed = await silentRefreshToken();
+    if (refreshed) {
+      const retryHeaders = new Headers(init.headers);
+      retryHeaders.set('Authorization', `Bearer ${refreshed}`);
+      return httpRequest<T>(path, { ...init, headers: retryHeaders }, false);
+    }
+  }
 
   if (!res.ok) {
     let payload: Partial<ApiErrorResponse> = {};

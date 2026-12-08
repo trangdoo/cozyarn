@@ -10,6 +10,7 @@ import { validate } from '../../middleware/validate';
 import { ApprovalService } from './approval/approval.service';
 import { AgentRunner } from './core/runner';
 import { AgentActor } from './core/types';
+import { AgentMemoryService } from './memory/memory.service';
 import { AzureOpenAiProvider } from './providers/azure';
 import { ToolRegistry } from './tools/registry';
 
@@ -57,7 +58,34 @@ export function createAgentRouter(): Router {
   const router = Router();
   const registry = new ToolRegistry();
   const approvals = new ApprovalService(registry);
+  const memory = new AgentMemoryService();
   const runner = new AgentRunner(new AzureOpenAiProvider(), registry, approvals);
+
+  router.get('/sessions', requireAuth, async (req, res, next) => {
+    try {
+      const actor: AgentActor = {
+        role: req.user!.role === 'admin' ? 'admin' : 'user',
+        userId: req.user!.id,
+        userName: req.user!.name,
+      };
+      res.json(await memory.listSessions(actor));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/sessions/:id/messages', requireAuth, async (req, res, next) => {
+    try {
+      const actor: AgentActor = {
+        role: req.user!.role === 'admin' ? 'admin' : 'user',
+        userId: req.user!.id,
+        userName: req.user!.name,
+      };
+      res.json(await memory.getMessages(String(req.params.id), actor));
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.post('/chat/stream', validate({ body: ChatStreamSchema }), async (req: Request, res: Response) => {
     const actor = await resolveOptionalActor(req);

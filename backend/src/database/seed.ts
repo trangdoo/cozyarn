@@ -30,18 +30,18 @@ async function seed(): Promise<void> {
     );
 
     const categories = [
-      ['Len Sợi Tự Nhiên', 'len-soi', 'Len milk cotton, len merino mềm mịn an toàn.', 'Bán chạy'],
-      ['Kim Đan & Kim Móc', 'kim-moc', 'Kim móc cán silicone công thái học.', 'Dụng cụ'],
-      ['Bộ Kit DIY', 'kit-diy', 'Set đầy đủ len, kim, bông nhồi và chart.', 'Mới bắt đầu'],
-      ['Phụ Kiện Handmade', 'phu-kien', 'Mắt thú an toàn, cúc gỗ, tag da.', 'Phụ kiện'],
+      ['Len Sợi Tự Nhiên', 'len-soi', 'Len milk cotton, len merino mềm mịn an toàn.', 'Bán chạy', '/images/1.jpg'],
+      ['Kim Đan & Kim Móc', 'kim-moc', 'Kim móc cán silicone công thái học.', 'Dụng cụ', '/images/3.jpg'],
+      ['Bộ Kit DIY', 'kit-diy', 'Set đầy đủ len, kim, bông nhồi và chart.', 'Mới bắt đầu', '/images/4.jpg'],
+      ['Phụ Kiện Handmade', 'phu-kien', 'Mắt thú an toàn, cúc gỗ, tag da.', 'Phụ kiện', '/images/2.jpg'],
     ];
 
-    for (const [name, slug, description, tag] of categories) {
+    for (const [name, slug, description, tag, image] of categories) {
       await conn.execute(
-        `INSERT INTO categories (name, slug, description, tag)
-         VALUES (?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), tag = VALUES(tag)`,
-        [name, slug, description, tag],
+        `INSERT INTO categories (name, slug, description, tag, image)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), tag = VALUES(tag), image = VALUES(image)`,
+        [name, slug, description, tag, image],
       );
     }
 
@@ -121,12 +121,14 @@ async function seed(): Promise<void> {
       },
     ];
 
-    for (const p of products) {
+    for (let idx = 0; idx < products.length; idx++) {
+      const p = products[idx];
+      const thumb = `/images/${(idx % 6) + 1}.jpg`;
       await conn.execute(
         `INSERT INTO products
-          (category_id, name, slug, short_desc, description, price, old_price, stock_quantity, unit, tag, variants, sizes, features, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
-         ON DUPLICATE KEY UPDATE price = VALUES(price), stock_quantity = VALUES(stock_quantity)`,
+          (category_id, name, slug, short_desc, description, price, old_price, stock_quantity, unit, tag, thumbnail, variants, sizes, features, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+         ON DUPLICATE KEY UPDATE price = VALUES(price), stock_quantity = VALUES(stock_quantity), thumbnail = VALUES(thumbnail)`,
         [
           catMap.get(p.cat) ?? null,
           p.name,
@@ -138,6 +140,7 @@ async function seed(): Promise<void> {
           p.stock,
           p.unit,
           p.tag,
+          thumb,
           JSON.stringify(p.variants),
           JSON.stringify(p.sizes),
           JSON.stringify(p.features),

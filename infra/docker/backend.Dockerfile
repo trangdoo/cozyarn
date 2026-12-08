@@ -22,6 +22,7 @@ COPY --from=builder /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=builder /app/packages/contracts/package.json ./packages/contracts/package.json
 COPY --from=builder /app/backend/dist ./backend/dist
 COPY --from=builder /app/backend/package.json ./backend/package.json
+COPY database ./database
 
 EXPOSE 4000
 CMD ["node", "backend/dist/server.js"]

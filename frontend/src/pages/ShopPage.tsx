@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { formatVnd } from '@cozyarn/contracts';
 import { httpRequest } from '@/lib/http';
 
@@ -30,8 +30,10 @@ interface ProductDto {
 const FALLBACK_IMAGES = ['/images/1.jpg', '/images/2.jpg', '/images/3.jpg', '/images/4.jpg', '/images/5.jpg', '/images/6.jpg'];
 
 export function ShopPage() {
+  const { category: paramCategory } = useParams<{ category?: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const category = searchParams.get('category') || '';
+  const category = paramCategory || searchParams.get('category') || '';
   const q = searchParams.get('q') || '';
   const sort = searchParams.get('sort') || 'newest';
 
@@ -60,7 +62,11 @@ export function ShopPage() {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    setSearchParams(next);
+    if (paramCategory) {
+      navigate(`/shop${next.toString() ? `?${next.toString()}` : ''}`);
+    } else {
+      setSearchParams(next);
+    }
   };
 
   return (

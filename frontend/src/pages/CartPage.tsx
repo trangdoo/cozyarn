@@ -173,9 +173,18 @@ export function CartPage() {
               Miễn phí vận chuyển cho đơn từ 500.000 ₫ hoặc từ 10 sản phẩm.
             </p>
             <Link
-              to="/thanh-toan"
+              to={cart.items.some((i) => i.selected) ? '/thanh-toan' : '#'}
+              onClick={(e) => {
+                if (!cart.items.some((i) => i.selected)) e.preventDefault();
+              }}
               className="cart-btn cart-btn--primary"
-              style={{ display: 'block', textAlign: 'center', width: '100%' }}
+              style={{
+                display: 'block',
+                textAlign: 'center',
+                width: '100%',
+                opacity: cart.items.some((i) => i.selected) ? 1 : 0.5,
+                pointerEvents: cart.items.some((i) => i.selected) ? 'auto' : 'none',
+              }}
             >
               Tiến hành thanh toán
             </Link>

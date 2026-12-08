@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { type SupportedLocale } from '@cozyarn/contracts';
 import { useAuth, useTheme } from '@/app/providers';
+import { I18N_MESSAGES } from '@/i18n/messages';
 import { httpRequest } from '@/lib/http';
 import { SITE_CONFIG } from '@/lib/site-config';
 
@@ -15,9 +17,10 @@ export function SiteHeader() {
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [locale, setLocale] = useState('vi');
+  const [locale, setLocale] = useState<SupportedLocale>('vi');
   const [currency, setCurrency] = useState('VND');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const t = I18N_MESSAGES[locale] ?? I18N_MESSAGES.vi;
 
   const isHome = location.pathname === '/';
 
@@ -69,18 +72,18 @@ export function SiteHeader() {
 
             <nav className="menu">
               <Link to="/" className={isHome ? 'active' : ''}>
-                Trang chủ
+                {t.nav.home}
               </Link>
               <Link to="/shop" className={location.pathname.startsWith('/shop') ? 'active' : ''}>
-                Cửa hàng
+                {t.nav.shop}
               </Link>
               <Link to="/blog" className={location.pathname.startsWith('/blog') ? 'active' : ''}>
-                Blog
+                {t.nav.blog}
               </Link>
               <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>
-                Về chúng tôi
+                {t.nav.about}
               </Link>
-              <a href="/#contact">Liên hệ</a>
+              <a href="/#contact">{t.nav.contact}</a>
             </nav>
 
             <div className="header-actions">
@@ -92,7 +95,7 @@ export function SiteHeader() {
                   </svg>
                   <select
                     value={locale}
-                    onChange={(e) => setLocale(e.target.value)}
+                    onChange={(e) => setLocale(e.target.value as SupportedLocale)}
                     className="locale-switch__select"
                     aria-label="Ngôn ngữ"
                   >
@@ -180,6 +183,13 @@ export function SiteHeader() {
                       onClick={() => setDropdownOpen(false)}
                     >
                       Đơn hàng của tôi
+                    </Link>
+                    <Link
+                      to="/tin-nhan"
+                      className="action-dropdown__item"
+                      onClick={() => setDropdownOpen(false)}
+                    >
+                      Tin nhắn hỗ trợ
                     </Link>
                     <button
                       type="button"
