@@ -1,1 +1,0 @@
--- SQL seeder for products table

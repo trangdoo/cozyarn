@@ -1,1 +1,0 @@
--- SQL migration for messages table
