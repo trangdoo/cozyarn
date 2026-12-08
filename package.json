@@ -1,0 +1,21 @@
+{
+  "name": "cozyarn-v3",
+  "version": "3.0.0-alpha.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=@cozyarn/backend",
+    "dev:worker": "npm run dev:worker --workspace=@cozyarn/backend",
+    "dev:frontend": "npm run dev --workspace=@cozyarn/frontend",
+    "build": "npm run build --workspace=@cozyarn/contracts && npm run build --workspace=@cozyarn/backend && npm run build --workspace=@cozyarn/frontend",
+    "typecheck": "npm run typecheck --workspace=@cozyarn/contracts && npm run typecheck --workspace=@cozyarn/backend && npm run typecheck --workspace=@cozyarn/frontend",
+    "test": "npm run test --workspace=@cozyarn/backend"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

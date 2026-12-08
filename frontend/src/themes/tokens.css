@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="cozy"] {
+  --bg-page: #fdf8f4;
+  --bg-surface: #ffffff;
+  --text-primary: #3b2a22;
+  --text-muted: #7a6257;
+  --brand-primary: #c06c52;
+  --brand-accent: #e8b4a0;
+  --border-subtle: #eddcd2;
+}
+
+[data-theme="mint"] {
+  --bg-page: #f3faf7;
+  --bg-surface: #ffffff;
+  --text-primary: #1f3a32;
+  --text-muted: #54756b;
+  --brand-primary: #2d8a6e;
+  --brand-accent: #a6e3ce;
+  --border-subtle: #d4eee5;
+}
+
+[data-theme="night"] {
+  --bg-page: #14171f;
+  --bg-surface: #1d222d;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --brand-primary: #e08d72;
+  --brand-accent: #334155;
+  --border-subtle: #2b3242;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
