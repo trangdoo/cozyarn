@@ -92,7 +92,7 @@ export function ShopPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => updateFilter({ category: category === cat.slug ? '' : cat.slug })}
-                className="cat-card"
+                className="cat-card is-visible"
                 style={{
                   textAlign: 'left',
                   cursor: 'pointer',
@@ -162,34 +162,26 @@ export function ShopPage() {
           {/* Product grid */}
           <div className="bs-grid">
             {products.map((p, idx) => (
-              <article key={p.id} className="bs-card">
-                <Link
-                  to={`/shop/${p.category?.slug || 'len-soi'}/${p.slug}`}
-                  className="bs-card__img"
-                >
+              <article key={p.id} className="bs-card card-enter rv--in">
+                <div className="bs-card__img">
                   <img
                     src={p.thumbnail || FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length]}
                     alt={p.name}
                     loading="lazy"
                   />
                   {p.tag && <span className="bs-card__tag">{p.tag}</span>}
-                </Link>
+                  <span className="bs-card__img-shine" aria-hidden="true" />
+                </div>
                 <div className="bs-card__body">
-                  <span className="bs-card__cat">{p.category?.name || 'CozyYarn'}</span>
-                  <h3 className="bs-card__name">
-                    <Link to={`/shop/${p.category?.slug || 'len-soi'}/${p.slug}`}>{p.name}</Link>
-                  </h3>
-                  {p.shortDesc && <p className="bs-card__desc">{p.shortDesc}</p>}
-                  <div className="bs-card__foot">
-                    <div className="bs-card__price">
-                      <strong>{formatVnd(p.price)}</strong>
-                      {p.oldPrice && p.oldPrice > p.price && <del>{formatVnd(p.oldPrice)}</del>}
-                    </div>
+                  <h3 className="bs-card__name">{p.name}</h3>
+                  <p className="bs-card__desc">{p.shortDesc}</p>
+                  <div className="bs-card__footer">
+                    <span className="bs-card__price">{formatVnd(p.price)}</span>
                     <Link
                       to={`/shop/${p.category?.slug || 'len-soi'}/${p.slug}`}
-                      className="bs-card__cta"
+                      className="bs-card__btn"
                     >
-                      Mua ngay
+                      Xem ngay
                     </Link>
                   </div>
                 </div>

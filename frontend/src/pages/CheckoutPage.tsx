@@ -94,10 +94,7 @@ export function CheckoutPage() {
 
       {error && <div className="auth-alert" style={{ marginBottom: 18 }}>{error}</div>}
 
-      <form
-        onSubmit={handlePlaceOrder}
-        style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: 24, alignItems: 'start' }}
-      >
+      <form onSubmit={handlePlaceOrder} className="cozy-two-col">
         <div
           style={{
             background: '#fff',

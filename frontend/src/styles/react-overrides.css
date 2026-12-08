@@ -1,0 +1,30 @@
+/* Đảm bảo tương thích 100% giữa CSS gốc của bản PHP và React SPA */
+
+/* Reset button defaults khi dùng <button class="cat-card"> */
+button.cat-card {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Đảm bảo carousel dots tạo bằng React khớp y hệt button trong home.js */
+.carousel-dots button {
+  cursor: pointer;
+}
+
+/* Mobile responsive cho Cart & Checkout grids */
+.cozy-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .cozy-two-col {
+    grid-template-columns: 1fr;
+  }
+}

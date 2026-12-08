@@ -6,6 +6,7 @@ import { router } from './app/router';
 import './styles/home.css';
 import './styles/auth.css';
 import './styles/about.css';
+import './styles/react-overrides.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
