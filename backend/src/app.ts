@@ -9,6 +9,7 @@ import { openApiSpec } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { requestIdMiddleware } from './middleware/request-id';
 import { createAdminRouter } from './modules/admin/admin.routes';
+import { createAgentRouter } from './modules/ai-agent/agent.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBlogRouter } from './modules/blog/blog.routes';
 import { createCartRouter } from './modules/cart/cart.routes';
@@ -82,6 +83,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   apiV1.use('/threads', createChatRouter());
   apiV1.use('/notifications', createNotificationsRouter());
   apiV1.use('/settings', createSettingsRouter());
+  apiV1.use('/agent', createAgentRouter());
   apiV1.use('/admin', createAdminRouter());
 
   app.use('/api/v1', apiV1);
