@@ -2,13 +2,15 @@ import http from 'http';
 import { createApp } from './app';
 import { env } from './config/env';
 import { closePool } from './database/pool';
+import { attachSocketServer } from './realtime/socket';
 import { logger } from './shared/logger';
 
 const app = createApp();
 const server = http.createServer(app);
+attachSocketServer(server);
 
 server.listen(env.API_PORT, () => {
-  logger.info('CozyYarn V3 API started', {
+  logger.info('CozyYarn V3 API + Socket.IO started', {
     port: env.API_PORT,
     env: env.NODE_ENV,
   });

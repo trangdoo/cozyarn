@@ -16,13 +16,16 @@
   "dependencies": {
     "@cozyarn/contracts": "*",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.1.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.14.0",
+    "socket.io": "^4.8.4",
     "swagger-ui-express": "^5.0.1",
     "zod": "^3.24.2"
   },
